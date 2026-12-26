@@ -90,7 +90,7 @@ A browser-based world map editor for fantasy settings (Japanese UI). Generate a 
 ## ライセンス
 
 - このエディタは MIT License（Copyright (c) 2026 imoGames）です。全文は `LICENSE` を見てください。
-- 書き出したデータと画像は、商用・非商用を問わず自由に使用・改変できます。クレジット表記は任意です。
+- 書き出したデータと画像は、ゲームなどの作品に、商用・非商用を問わず自由に使用・改変できます。クレジット表記は任意です。出力したファイルは、SRPG Studio 以外の他のツールでもご利用いただけます。
 - 外部のライブラリ・画像・フォントは含んでいません。
 
 SRPG Studio の開発元・販売元とは関係のない、個人制作の非公式ツールです。
