@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>世界地図エディタ</title>
+<meta name="description" content="ファンタジー世界の地図を作る、ブラウザで動くエディタ。ランダムな世界の生成、地形・海岸線・川・拠点の編集、SRPG 地形エディタ用の書き出しができます。">
+<style>
+:root{color-scheme:dark;--bg:#10262e;--pan:#16323d;--in:#0b1d24;--ln:#2c5662;--ink:#e9efe9;--mute:#a9bcbd;--acc:#e2573f;--sel:#f3e3b5}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+button,input,select{font:500 14px/1.3 "Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;color:inherit}
+button{min-height:40px;padding:4px 12px;border:1px solid var(--ln);border-radius:6px;background:var(--pan);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button:hover{border-color:#5b8794}button:disabled{opacity:.45;cursor:default}
+button.on{background:var(--sel);color:#10262e;border-color:var(--sel)}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+:focus-visible{outline:3px solid #ffd34d;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--ln)}
+h1{font:700 21px/1.1 "Hiragino Mincho ProN","Yu Mincho",serif;margin:0 6px 0 0}
+#save{color:var(--mute);font-size:13px;flex:1 1 130px}
+main{display:grid;grid-template-columns:74px minmax(0,1fr) 316px;min-height:0}
+#rail{display:flex;flex-direction:column;gap:4px;padding:8px 6px;overflow:auto;border-right:1px solid var(--ln)}
+#rail button{flex:none;flex-direction:column;gap:3px;min-height:56px;padding:5px 2px;font-size:13px;border-color:transparent;background:none}
+#rail button.on{background:var(--sel)}#rail svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#box{position:relative;overflow:hidden;background:#243f58;touch-action:none;cursor:grab}
+#box.drag{cursor:grabbing!important}#cv{display:block;width:100%;height:100%}
+#zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px;width:44px}#zoom button{width:44px;min-height:44px;padding:0;font-size:18px;background:#0f2730e6}
+#zlv{font-size:13px;text-align:center;background:#0f2730e6;border-radius:6px}
+#ro{position:absolute;left:10px;bottom:10px;max-width:calc(100% - 20px);background:#0f2730e6;border-radius:6px;padding:6px 11px;font-size:13px;pointer-events:none}#ro b{font-size:17px;margin-right:8px}
+#msg{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100% - 130px);background:var(--sel);color:#10262e;border-radius:6px;padding:8px 14px;font-weight:500;font-size:14px}
+#wait{position:absolute;inset:0;display:grid;place-items:center;background:#243f58;text-align:center;padding:20px}
+#prog{position:absolute;left:0;top:0;height:4px;background:var(--acc);width:0}
+aside{overflow:auto;border-left:1px solid var(--ln);padding:14px 14px 28px;scrollbar-width:thin}
+aside h2{font:700 17px/1.3 "Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;margin:0 0 6px}aside h3{font:700 14px/1.3 "Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;margin:18px 0 6px}
+aside p{margin:4px 0 10px;color:var(--mute);font-size:13.5px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.row>.w{flex:1 1 0}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}.g2 button{justify-content:flex-start}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.g8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}.g8 button{padding:0;min-height:32px;font-size:13px}
+.dot{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid #0006}
+label.f{display:block;font-size:13px;color:var(--mute)}label.c{display:flex;align-items:center;gap:9px;min-height:36px;cursor:pointer;font-size:14px}label.c input{width:19px;height:19px;accent-color:var(--acc);flex:none}
+input[type=text],input[type=number],select{width:100%;min-height:40px;border:1px solid var(--ln);border-radius:6px;background:var(--in);padding:4px 9px;font-size:16px;color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.list{display:grid;gap:3px;max-height:300px;overflow:auto;margin:6px 0}.list button{justify-content:flex-start;text-align:left;font-size:13.5px;min-height:38px}.list button span:not(.dot):not(:last-child){flex:1 1 0}.list button span:last-child{flex:none;margin-left:auto;color:inherit;opacity:.75;font-size:13px;white-space:nowrap}
+.card{border:1px solid var(--ln);border-radius:6px;padding:10px;margin:8px 0;background:#122c35}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--ln)}th{color:var(--mute);font-weight:500}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr[tabindex]{cursor:pointer}tr[tabindex]:hover{background:#1d3f4b}
+.bar{display:grid;grid-template-columns:6.6em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:13px;margin:4px 0}.bar i{height:14px;border-radius:2px}
+.fig{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.fig b{display:block;font-size:23px;line-height:1.2}.fig span{font-size:13px;color:var(--mute)}
+#pv{width:100%;border-radius:4px;background:#2a5a8a;image-rendering:pixelated;display:block}
+details{border-top:1px solid var(--ln);margin-top:18px;padding-top:10px}summary{font-weight:700;cursor:pointer;min-height:32px}
+@media(max-width:860px){body{overflow:auto;grid-template-rows:auto auto}main{grid-template-columns:minmax(0,1fr)}#rail{flex-direction:row;border:0;border-bottom:1px solid var(--ln);overflow-x:auto}#rail button{min-width:62px}#box{height:58vh;min-height:320px}aside{border:0;overflow:visible}}
+</style>
+<header><h1>世界地図エディタ</h1>
+<button id="undo" title="Ctrl+Z">元に戻す</button><button id="redo" title="Ctrl+Shift+Z">やり直す</button>
+<button id="bake" class="go" disabled>焼き込む</button><span id="save" role="status">読み込んでいます…</span>
+</header>
+<main>
+<nav id="rail" aria-label="道具"></nav>
+<div id="box" tabindex="0" aria-label="世界地図"><canvas id="cv"></canvas>
+ <div id="zoom"><button id="zin" aria-label="拡大">＋</button><button id="zout" aria-label="縮小">−</button><button id="zfit" aria-label="全体を表示" style="font-size:13px">全体</button><div id="zlv">×1</div></div>
+ <div id="ro">マスに合わせると、標高と区画が出ます</div><div id="msg" role="status" hidden></div><div id="wait">地図を読み込んでいます…</div><div id="prog"></div></div>
+<aside><div id="panel"></div>
+<details id="layers" open><summary>表示する層</summary><div id="toggles"></div></details>
+<details><summary>保存と履歴</summary><p>編集はこのページに自動で保存されます。編集中は10分おきに、変更前の地形を残します（最大6件。地名・拠点は戻りません）。</p><div class="list" id="hist"></div>
+<div class="row"><button id="bkSave">バックアップを保存</button><button id="bkLoad">バックアップを開く</button><button id="png">地図を画像で保存</button></div><input type="file" id="file" accept=".json,application/json" hidden></details>
+<details><summary>キー操作</summary><p>Space＋ドラッグ・右ドラッグ・二本指：地図を動かす<br>ホイール・＋／−：拡大縮小<br>[ と ]：ブラシの大きさ<br>Enter：道筋を確定　Esc：やめる　Backspace：一点戻す<br>Ctrl+Z／Ctrl+Shift+Z：元に戻す／やり直す</p></details>
+<details><summary>このツールについて</summary><p>世界地図エディタ　Copyright (c) 2026 imoGames（MIT License）<br>書き出したデータと画像は、商用・非商用を問わず自由に使えます。クレジット表記は任意です。</p><p>SRPG Studio の開発元・販売元とは関係のない、個人制作の非公式ツールです。</p><p><a href="https://imogames999.github.io/srpg-terrain-editor/" style="color:#f3e3b5" target="_blank" rel="noopener">SRPG 地形エディタを開く</a></p></details>
+</aside></main>
+<script>window.WME={pub:true,world:{},seed:{}}</script>
+<script id="core-src">
+// 世界地図エディタの計算部分（画面に触れない純粋な関数だけ。Web Worker と Node の両方で動く）
+// z: 標高 Float32Array / g: 地形の種類(0=水,1平地,2森,3丘,4山,5川) / paint: 塗り(1高い山 2山 3丘 4平地 5川 6湖 7海)
+(function(G){
+const W=320,H=240,N=W*H;
+const DX=[1,1,0,-1,-1,-1,0,1],DY=[0,1,1,1,0,-1,-1,-1],DL=[1,Math.SQRT2,1,Math.SQRT2,1,Math.SQRT2,1,Math.SQRT2];
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+const cellOf=(x,y)=>clamp(Math.floor(y),0,H-1)*W+clamp(Math.floor(x),0,W-1);
+
+// ---- 雑音・距離・ぼかし
+function hash(x,y,s){let h=(x*374761393+y*668265263+s*2147483647)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295}
+function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),u=smooth(x-xi),v=smooth(y-yi);
+ const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function fbm(x,y,s){return(vnoise(x/9,y/9,s)*.55+vnoise(x/4,y/4,s+1)*.3+vnoise(x/2,y/2,s+2)*.15)*2-1}
+// mask が立っているマスまでの距離と、いちばん近いマスの番号
+function near(mask){const d=new Float32Array(N).fill(1e9),n=new Int32Array(N).fill(-1);for(let i=0;i<N;i++)if(mask[i]){d[i]=0;n[i]=i}
+ const t=(i,j)=>{if(n[j]<0)return;const k=n[j],v=Math.hypot(i%W-k%W,(i/W|0)-(k/W|0));if(v<d[i]){d[i]=v;n[i]=k}};
+ for(let r=0;r<2;r++){
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(x)t(i,i-1);if(y){t(i,i-W);if(x)t(i,i-W-1);if(x<W-1)t(i,i-W+1)}}
+ for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const i=y*W+x;if(x<W-1)t(i,i+1);if(y<H-1){t(i,i+W);if(x<W-1)t(i,i+W+1);if(x)t(i,i+W-1)}}}
+ return{d,n}}
+function blur(a,r){const o=new Float32Array(N),t=new Float32Array(N);
+ for(let y=0;y<H;y++){let s=0,n=0;for(let x=-r;x<W;x++){if(x+r<W){s+=a[y*W+x+r];n++}if(x-r-1>=0){s-=a[y*W+x-r-1];n--}if(x>=0)t[y*W+x]=s/n}}
+ for(let x=0;x<W;x++){let s=0,n=0;for(let y=-r;y<H;y++){if(y+r<H){s+=t[(y+r)*W+x];n++}if(y-r-1>=0){s-=t[(y-r-1)*W+x];n--}if(y>=0)o[y*W+x]=s/n}}
+ return o}
+
+// ---- 水域（海・湖）のまとまり
+function waters(g){const lab=new Int32Array(N).fill(-1),list=[],st=[];
+ for(let s=0;s<N;s++){if(g[s]||lab[s]>=0)continue;const id=list.length;let n=0,sx=0,sy=0,edge=false;lab[s]=id;st.push(s);const cells=[];
+  while(st.length){const i=st.pop(),x=i%W,y=i/W|0;n++;sx+=x;sy+=y;cells.push(i);if(!x||!y||x===W-1||y===H-1)edge=true;
+   for(let k=0;k<8;k+=2){const a=x+DX[k],b=y+DY[k];if(a<0||b<0||a>=W||b>=H)continue;const j=b*W+a;if(!g[j]&&lab[j]<0){lab[j]=id;st.push(j)}}}
+  list.push({id,n,x:sx/n,y:sy/n,ocean:edge,cells})}
+ return{lab,list}}
+
+// ---- 水の流れ：低い所から満たしていき、各マスの流れ先(recv)と、下流→上流の順(order)を出す
+function flow(z,g,sink,burn){const fill=new Float64Array(N),recv=new Int32Array(N).fill(-1),done=new Uint8Array(N),order=new Int32Array(N);let on=0;
+ const hv=new Float64Array(N+1),hi=new Int32Array(N+1);let hn=0;
+ const push=(v,i)=>{let k=hn++;while(k){const p=(k-1)>>1;if(hv[p]<=v)break;hv[k]=hv[p];hi[k]=hi[p];k=p}hv[k]=v;hi[k]=i};
+ const pop=()=>{const r=hi[0],v=hv[--hn],i=hi[hn];let k=0;for(;;){let c=2*k+1;if(c>=hn)break;if(c+1<hn&&hv[c+1]<hv[c])c++;if(hv[c]>=v)break;hv[k]=hv[c];hi[k]=hi[c];k=c}hv[k]=v;hi[k]=i;return r};
+ const h=i=>burn?z[i]-burn[i]:z[i];
+ for(let i=0;i<N;i++)if(sink[i]){done[i]=1;fill[i]=h(i);push(fill[i],i)}
+ while(hn){const i=pop();order[on++]=i;const x=i%W,y=i/W|0;
+  for(let k=0;k<8;k++){const a=x+DX[k],b=y+DY[k];if(a<0||b<0||a>=W||b>=H)continue;const j=b*W+a;if(done[j])continue;done[j]=1;fill[j]=Math.max(h(j),fill[i]+1e-3);recv[j]=i;push(fill[j],j)}}
+ for(let q=0;q<on;q++){const i=order[q];if(sink[i]||h(i)<fill[i])continue;const x=i%W,y=i/W|0;let best=0,bi=recv[i];
+  for(let k=0;k<8;k++){const a=x+DX[k],b=y+DY[k];if(a<0||b<0||a>=W||b>=H)continue;const j=b*W+a,s=(fill[i]-fill[j])/DL[k];if(s>best){best=s;bi=j}}recv[i]=bi}
+ return{recv,order,on,fill}}
+function accum(f,rain){const A=new Float32Array(N);for(let i=0;i<N;i++)A[i]=rain?rain[i]:1;for(let q=f.on-1;q>=0;q--){const i=f.order[q],r=f.recv[i];if(r>=0)A[r]+=A[i]}return A}
+// 流れの終わり：海と、出口のない湖
+function sinks(g,rivers){const wt=waters(g),open=new Set();for(const r of rivers)if(r.k==='out'){const c=lakeNear(wt,cellOf(r.p[0],r.p[1]));if(c>=0)open.add(c)}
+ const s=new Uint8Array(N);for(let i=0;i<N;i++)if(wt.lab[i]>=0&&!open.has(wt.lab[i]))s[i]=1;return s}
+function lakeNear(wt,c){for(let r=0;r<4;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=c%W+dx,y=(c/W|0)+dy;if(x<0||y<0||x>=W||y>=H)continue;const l=wt.lab[y*W+x];if(l>=0&&!wt.list[l].ocean)return l}return-1}
+
+// ---- 川：折れ線の束 ⇔ 節点グラフ（合流後は同じ節点を共有する）
+function graph(rivers){const q={x:[],y:[],a:[],next:[],at:new Int32Array(N).fill(-1),starts:[]},key=new Map();
+ for(const r of rivers){let prev=-1,first=-1;for(let i=0;i<r.p.length;i+=3){const k=r.p[i]+','+r.p[i+1];let n=key.get(k),old=n!==undefined;
+   if(!old){n=q.x.length;key.set(k,n);q.x.push(r.p[i]);q.y.push(r.p[i+1]);q.a.push(r.p[i+2]);q.next.push(-1);const c=cellOf(r.p[i],r.p[i+1]);if(q.at[c]<0)q.at[c]=n}
+   else q.a[n]=Math.max(q.a[n],r.p[i+2]);
+   if(prev>=0&&q.next[prev]<0&&prev!==n)q.next[prev]=n;if(first<0)first=n;prev=n;if(old&&i)break}
+  if(first>=0)q.starts.push({k:r.k,id:r.id,n:first})}
+ return q}
+const reaches=(q,a,b)=>{let n=a,c=0;while(n>=0&&c++<4000){if(n===b)return true;n=q.next[n]}return false};
+const rd=v=>Math.round(v*100)/100;
+function lines(q){const out=[];for(const s of q.starts){const p=[],seen=new Set();let n=s.n,a=0;while(n>=0&&!seen.has(n)){seen.add(n);a=q.a[n]=Math.max(a,q.a[n]);p.push(rd(q.x[n]),rd(q.y[n]),rd(q.a[n]));n=q.next[n]}out.push({k:s.k,id:s.id,p})}
+ // 後から太くなった下流の値をそろえる
+ const m=new Map();for(const r of out)for(let i=0;i<r.p.length;i+=3){const k=r.p[i]+','+r.p[i+1];m.set(k,Math.max(m.get(k)||0,r.p[i+2]))}
+ for(const r of out)for(let i=0;i<r.p.length;i+=3)r.p[i+2]=m.get(r.p[i]+','+r.p[i+1]);return out}
+function addNode(q,x,y,a,c){const n=q.x.length;q.x.push(x);q.y.push(y);q.a.push(a);q.next.push(-1);if(c>=0)q.at[c]=n;return n}
+// マスの並びを、少し揺らしてなめらかにした節点の列として from の先につなぐ
+function lay(q,from,cells,A,end,cut){const pts=cells.map(c=>[c%W+.5+(hash(c%W,c/W|0,7)-.5)*.5,(c/W|0)+.5+(hash(c%W,c/W|0,8)-.5)*.5]);
+ const all=[[q.x[from],q.y[from]],...pts,...(end?[[q.x[end.n]??end.x,q.y[end.n]??end.y]]:[])];let prev=from;
+ cells.forEach((c,i)=>{const a=all[i],b=all[i+1],d=all[i+2]||b,x=clamp((a[0]+2*b[0]+d[0])/4,c%W+.06,c%W+.94),y=clamp((a[1]+2*b[1]+d[1])/4,(c/W|0)+.06,(c/W|0)+.94);
+  const n=addNode(q,rd(x),rd(y),Math.max(q.a[prev],Math.sqrt(A[c]||1)),c);q.next[prev]=n;prev=n;if(cut)cut.add(c)});
+ if(end){if(end.n>=0)q.next[prev]=end.n;else{const n=addNode(q,end.x,end.y,q.a[prev],-1);q.next[prev]=n}}
+ return prev}
+// from から海・湖・ほかの川に当たるまで流す
+function trace(q,from,f,A,g,cut){let c=cellOf(q.x[from],q.y[from]);const cells=[],seen=new Set([c]);let end=null;if(!g[c]&&q.starts.every(s=>s.n!==from))return;
+ for(let k=0;k<2000;k++){c=f.recv[c];if(c<0||seen.has(c))break;seen.add(c);if(!g[c]){if(k===0&&cells.length===0&&!g[cellOf(q.x[from],q.y[from])])continue;end={n:-1,x:c%W+.5,y:(c/W|0)+.5};break}
+  const n=q.at[c];if(n>=0&&n!==from&&!reaches(q,n,from)){end={n};break}cells.push(c)}
+ lay(q,from,cells,A,end,cut)}
+// 陸の上で終わっている川を、海か湖まで延ばす
+function settle(S){const q=graph(S.rivers),cut=new Set(),{f,A}=hydro(S,q);for(let i=0,n=q.x.length;i<n;i++)if(q.next[i]<0&&S.g[cellOf(q.x[i],q.y[i])])trace(q,i,f,A,S.g,cut);return{...S,rivers:lines(q)}}
+function riverBurn(q,S,extra){const b=new Float32Array(N);for(let i=0;i<N;i++){if(q.at[i]>=0)b[i]=25;if(S.paint[i]===5)b[i]=Math.max(b[i],extra||40)}return b}
+function hydro(S,q){const rv=lines(q),s=sinks(S.g,rv),f=flow(S.z,S.g,s,riverBurn(q,S));const rain=new Float32Array(N);for(let i=0;i<N;i++)rain[i]=S.d[i]?.15:1;return{f,A:accum(f,rain)}}
+const out=(S,q,cut)=>({...S,rivers:lines(q),carve:[...new Set([...S.carve,...cut])]});
+
+function nextId(S){return Math.max(S.lastId||0,...S.rivers.filter(r=>r.k==='src').map(r=>r.id))+1}
+function addSource(S,x,y,id){const c=cellOf(x,y);if(!S.g[c])return{err:'水の上には水源を置けません。'};const q=graph(S.rivers);if(q.at[c]>=0)return{err:'そこにはもう川があります。川から離れた所に置いてください。'};
+ const cut=new Set([c]),{f,A}=hydro(S,q),n=addNode(q,x,y,Math.max(3,Math.sqrt(A[c])),c);id=id||nextId(S);q.starts.push({k:'src',id,n});trace(q,n,f,A,S.g,cut);return{S:{...out(S,q,cut),lastId:Math.max(S.lastId||0,id)},id}}
+function delStart(S,k,id){return{...S,lastId:Math.max(S.lastId||0,nextId(S)-1),rivers:lines(graph(S.rivers.filter(r=>!(r.k===k&&r.id===id))))}}
+function moveSource(S,id,x,y){return addSource(delStart(S,'src',id),x,y,id)}
+// 湖の出口。at を省くと、いちばん低い岸から自然にあふれ出る所を選ぶ
+function addOutlet(S,lake,at){const wt=waters(S.g),L=wt.list[lake];if(!L||L.ocean)return{err:'湖が見つかりません。'};
+ const rest=S.rivers.filter(r=>!(r.k==='out'&&lakeNear(wt,cellOf(r.p[0],r.p[1]))===lake)),id=Math.max(0,...S.rivers.filter(r=>r.k==='out').map(r=>r.id))+1;
+ const s=sinks(S.g,[...rest]);for(const c of L.cells)s[c]=0;const q=graph(rest),f=flow(S.z,S.g,s,riverBurn(q,S)),A=accum(f);
+ let b=-1;const shore=c=>{for(let k=0;k<8;k++){const x=c%W+DX[k],y=(c/W|0)+DY[k];if(x>=0&&y>=0&&x<W&&y<H&&wt.lab[y*W+x]===lake)return true}return false};
+ if(at!==undefined){let bd=9;for(let i=0;i<N;i++)if(S.g[i]&&shore(i)){const d=Math.hypot(i%W-at%W,(i/W|0)-(at/W|0));if(d<bd){bd=d;b=i}}if(b<0)return{err:'湖の岸の近くを押してください。'}}
+ else for(const c of L.cells){const r=f.recv[c];if(r>=0&&wt.lab[r]!==lake){b=r;break}}
+ if(b<0)return{err:'この湖から海へ抜ける道が見つかりません。'};
+ if(at!==undefined){for(const c of L.cells)s[c]=1;s.set(sinks(S.g,rest));for(const c of L.cells)s[c]=0; // 指定した岸から先は、湖へ戻らないように流す
+  const z2=S.z.slice();for(const c of L.cells)z2[c]=9999;Object.assign(f,flow(z2,S.g,s,riverBurn(q,S)))}
+ if(!S.g[b])return{err:'湖がほかの水域とつながっています。'};
+ let e=L.cells[0],ed=9;for(const c of L.cells){const d=Math.hypot(c%W-b%W,(c/W|0)-(b/W|0));if(d<ed){ed=d;e=c}}
+ let a=4;for(const r of rest){const c=cellOf(r.p[r.p.length-3],r.p[r.p.length-2]);if(wt.lab[c]===lake)a=Math.max(a,r.p[r.p.length-1])}
+ const cut=new Set([b]),n0=addNode(q,e%W+.5,(e/W|0)+.5,a,-1);q.starts.push({k:'out',id,n:n0});
+ if(q.at[b]>=0)q.next[n0]=q.at[b];else{const n1=addNode(q,b%W+.5,(b/W|0)+.5,a,b);q.next[n0]=n1;trace(q,n1,f,A,S.g,cut)}
+ return{S:out(S,q,cut),id}}
+
+// ---- 2点を結ぶ道（川：低い所を選ぶ／街道：坂と水を避ける）
+function route(S,a,b,mode,avoid){const D=new Float64Array(N).fill(Infinity),P=new Int32Array(N).fill(-1),done=new Uint8Array(N),hv=[],hi=[];
+ const push=(v,i)=>{let k=hv.length;hv.push(v);hi.push(i);while(k){const p=(k-1)>>1;if(hv[p]<=v)break;hv[k]=hv[p];hi[k]=hi[p];k=p}hv[k]=v;hi[k]=i};
+ const pop=()=>{const r=hi[0],v=hv.pop(),i=hi.pop(),n=hv.length;if(n){let k=0;for(;;){let c=2*k+1;if(c>=n)break;if(c+1<n&&hv[c+1]<hv[c])c++;if(hv[c]>=v)break;hv[k]=hv[c];hi[k]=hi[c];k=c}hv[k]=v;hi[k]=i}return r};
+ const riv=mode==='road'?riverCells(S.rivers):null;D[a]=0;push(0,a);
+ while(hv.length){const i=pop();if(done[i])continue;done[i]=1;if(i===b)break;const x=i%W,y=i/W|0;
+  for(let k=0;k<8;k++){const u=x+DX[k],v=y+DY[k];if(u<0||v<0||u>=W||v>=H)continue;const j=v*W+u;if(done[j])continue;if(!S.g[j]&&j!==b&&mode==='river')continue;const dz=S.z[j]-S.z[i];
+   let c;if(mode==='river')c=DL[k]*(1+Math.max(0,dz)*.12+Math.max(0,S.z[j])*.003+vnoise(u/3,v/3,31)*1.2)+(avoid&&avoid.has(j)?30:0);
+   else c=DL[k]*(1+Math.abs(dz)*.05+(S.g[j]?0:80)+(riv[j]?5:0)+Math.max(0,S.z[j]-300)*.004+vnoise(u/4,v/4,32)*.4);
+   if(D[i]+c<D[j]){D[j]=D[i]+c;P[j]=i;push(D[j],j)}}}
+ if(D[b]===Infinity)return null;const o=[];for(let i=b;i>=0;i=P[i])o.push(i);return o.reverse()}
+// 川の道筋：x,y に近い川の節点から、経由点を順に通し、最後はそこから低い方へ流す
+function nearestNode(rivers,x,y,max){let best=null,bd=max||2.5;rivers.forEach((r,ri)=>{for(let i=0;i<r.p.length;i+=3){const d=Math.hypot(r.p[i]-x,r.p[i+1]-y);if(d<bd){bd=d;best={ri,i,x:r.p[i],y:r.p[i+1],d}}}});return best}
+function guide(S,x,y,way){const q=graph(S.rivers);let from=-1;for(let i=0;i<q.x.length;i++)if(rd(q.x[i])===rd(x)&&rd(q.y[i])===rd(y))from=i;if(from<0)return{err:'始める川が見つかりません。'};
+ q.next[from]=-1;const {f,A}=hydro(S,q);let c=cellOf(x,y);const cells=[],use=new Set([c]);let hit=null;
+ for(const w of way){const t=cellOf(w[0],w[1]);const p=route(S,c,t,'river',use);if(!p)return{err:'経由点まで陸がつながっていません。'};
+  for(const k of p.slice(1)){if(!S.g[k]){hit={n:-1,x:k%W+.5,y:(k/W|0)+.5};break}if(use.has(k))continue;use.add(k);cells.push(k)}c=t;if(hit)break}
+ if(!cells.length)return{err:'川の先に経由点を置いてください。'};
+ const last=cells[cells.length-1],ln=q.at[last];if(!hit&&ln>=0&&ln!==from&&!reaches(q,ln,from)){hit={n:ln};cells.pop()}
+ const olds=cells.map(k=>q.at[k]),cut=new Set(),e=lay(q,from,cells,A,hit,cut);
+ cells.forEach((k,i)=>{const o=olds[i],n=q.at[k];if(o>=0&&o!==from&&!reaches(q,n,o))q.next[o]=n});if(!hit)trace(q,e,f,A,S.g,cut);
+ return{S:out(S,q,cut)}}
+function riverCells(rivers){const m=new Uint8Array(N);for(const r of rivers)for(let i=0;i<r.p.length;i+=3)m[cellOf(r.p[i],r.p[i+1])]=1;return m}
+function candidates(S,max){const q=graph(S.rivers),{f,A}=hydro(S,q),don=new Float32Array(N),rn=near(riverCells(S.rivers)).d,c=[];for(let i=0;i<N;i++)if(f.recv[i]>=0)don[f.recv[i]]=Math.max(don[f.recv[i]],A[i]);
+ for(let i=0;i<N;i++){if(!S.g[i]||S.d[i]||S.z[i]<250||A[i]<24||don[i]>=24||rn[i]<5)continue;let k=i,n=0;while(k>=0&&S.g[k]&&q.at[k]<0&&n++<400)k=f.recv[k];if(n>=10)c.push({x:i%W+.5,y:(i/W|0)+.5,z:Math.round(S.z[i]),len:n})}
+ c.sort((a,b)=>b.len*b.z-a.len*a.z);const o=[];for(const v of c){if(S.rivers.some(r=>r.k==='src'&&Math.hypot(r.p[0]-v.x,r.p[1]-v.y)<12)||o.some(u=>Math.hypot(u.x-v.x,u.y-v.y)<12))continue;o.push(v);if(o.length>=(max||12))break}return o}
+
+// 範囲(w>0)の中だけを何度も流して削る。外から流れ込む水の量は、最初に求めた全体の流れからもらう
+function erode(z,g,w,paint,F0,A0,iters,tick){const cells=[],act=new Uint8Array(N),seed=[];for(let i=0;i<N;i++)if(w[i]>0&&g[i]){act[i]=1;cells.push(i)}
+ const inflow=new Float32Array(N),nb=[];for(let k=0;k<8;k++)nb.push(DX[k]+DY[k]*W);const ok=(i,k)=>{const x=i%W+DX[k],y=(i/W|0)+DY[k];return x>=0&&y>=0&&x<W&&y<H};
+ for(const i of cells)for(let k=0;k<8;k++)if(ok(i,k)){const j=i+nb[k];if(!act[j]){act[j]=2;seed.push(j)}}
+ for(const j of seed){const r=F0.recv[j];if(r>=0&&act[r]===1)inflow[r]+=A0[j]}
+ const M=cells.length+seed.length,hv=new Float64Array(M+1),hi=new Int32Array(M+1),fill=new Float64Array(N),recv=new Int32Array(N),done=new Uint8Array(N),order=new Int32Array(M),A=new Float32Array(N),old=new Float32Array(N);let hn=0;
+ const push=(v,i)=>{let k=hn++;while(k){const p=(k-1)>>1;if(hv[p]<=v)break;hv[k]=hv[p];hi[k]=hi[p];k=p}hv[k]=v;hi[k]=i};
+ const pop=()=>{const r=hi[0],v=hv[--hn],i=hi[hn];let k=0;for(;;){let c=2*k+1;if(c>=hn)break;if(c+1<hn&&hv[c+1]<hv[c])c++;if(hv[c]>=v)break;hv[k]=hv[c];hi[k]=hi[c];k=c}hv[k]=v;hi[k]=i;return r};
+ for(let it=0;it<iters;it++){let on=0;for(const i of cells){done[i]=0;A[i]=1+inflow[i]}for(const j of seed){done[j]=1;fill[j]=z[j];recv[j]=-1;push(z[j],j)}
+  while(hn){const i=pop();if(act[i]===1)order[on++]=i;for(let k=0;k<8;k++){if(!ok(i,k))continue;const j=i+nb[k];if(act[j]!==1||done[j])continue;done[j]=1;fill[j]=Math.max(z[j],fill[i]+1e-3);recv[j]=i;push(fill[j],j)}}
+  for(let q=0;q<on;q++){const i=order[q];if(z[i]<fill[i])continue;let b=0;for(let k=0;k<8;k++){if(!ok(i,k))continue;const j=i+nb[k],s=(fill[i]-fill[j])/DL[k];if(s>b){b=s;recv[i]=j}}}
+  for(let q=on-1;q>=0;q--){const i=order[q],r=recv[i];if(r>=0&&act[r]===1)A[r]+=A[i]}
+  for(let q=0;q<on;q++){const i=order[q],r=recv[i];if(r<0||z[i]<=z[r])continue;const dl=(i%W!==r%W&&(i/W|0)!==(r/W|0))?1.414:1,F=.006*w[i]*Math.pow(A[i],.48)/dl*(paint[i]===4?.4:1);z[i]=(z[i]+F*z[r])/(1+F)}
+  if(it%3===0){for(const i of cells)old[i]=z[i];for(const j of seed)old[j]=z[j];for(const i of cells){let s=0,c=0;for(let k=0;k<8;k+=2)if(ok(i,k)&&g[i+nb[k]]){s+=old[i+nb[k]];c++}if(c)z[i]+=(s/c-old[i])*.05*w[i]}}
+  if(tick&&it%15===0)tick(it/iters)}}
+
+// ---- 海岸線。m は「陸らしさ」(0〜1、0.5 より上が陸)
+function coastField(g){const b=blur(Float32Array.from(g,v=>v?1:0),1);for(let i=0;i<N;i++)b[i]=g[i]?Math.max(.55,b[i]):Math.min(.45,b[i]);return b}
+// 入り組んだ岸の目標の形。岸から2〜3マスの間だけを揺らす
+function ragged(g,seed){const b=blur(Float32Array.from(g,v=>v?1:0),2);for(let i=0;i<N;i++){const x=i%W,y=i/W|0,e=4*b[i]*(1-b[i]);if(e>0)b[i]=clamp(b[i]+((vnoise(x/3.2,y/3.2,seed)-.5)*1.5+(vnoise(x/1.6,y/1.6,seed+1)-.5)*.6)*e,0,1)}return b}
+// 湖とその岸（1マス）は動かさない
+function lakeLock(g){const wt=waters(g),o=new Uint8Array(N);for(const L of wt.list)if(!L.ocean)for(const c of L.cells)for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const x=c%W+a,y=(c/W|0)+b;if(x>=0&&y>=0&&x<W&&y<H)o[y*W+x]=1}return o}
+// 海岸を変え終えたあとの仕上げ：1マスだけの点を消し、新しい陸と岸の高さを決める
+function coastFinish(g0,z0,g1,z1,cliff,keepZ,lock){const g=g1.slice(),z=z1.slice(),cut=new Uint8Array(N),chg=new Uint8Array(N);let n=0;
+ for(let i=0;i<N;i++)if(!!g1[i]!==!!g0[i]){const x=i%W,y=i/W|0;let same=0;for(let k=0;k<8;k+=2){const a=x+DX[k],b=y+DY[k];if(a<0||b<0||a>=W||b>=H||!!g1[b*W+a]===!!g1[i])same++}if(!same){g[i]=g0[i];z[i]=z0[i]}}
+ for(let i=0;i<N;i++)if(!!g[i]!==!!g0[i]){chg[i]=1;n++;if(!g[i])cut[i]=1}
+ if(!n)return{n:0};
+ const sd=near(Uint8Array.from(g,v=>v?0:1)).d,ol=near(Uint8Array.from(g0,v=>v?1:0)),cd=near(cut).d;
+ for(let i=0;i<N;i++){if(!g[i]){if(g0[i])z[i]=0;continue}const x=i%W,y=i/W|0;
+  if(chg[i]&&!keepZ){const soft=3+(sd[i]-1)*8+vnoise(x/3,y/3,91)*7,near0=z0[ol.n[i]]||0;z[i]=cliff?Math.max(soft,near0*Math.exp(-ol.d[i]/12)*(.8+vnoise(x/3,y/3,92)*.2)):soft}
+  else if(!chg[i]&&!cliff&&!keepZ&&!(lock&&lock[i])&&cd[i]<6){const cap=6+cd[i]*cd[i]*13;if(z[i]>cap)z[i]=cap}
+  z[i]=Math.max(2,z[i])}
+ const t=new Uint8Array(N);for(let i=0;i<N;i++)if(chg[i])for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const x=i%W+a,y=(i/W|0)+b;if(x>=0&&y>=0&&x<W&&y<H)t[y*W+x]=1}
+ return{n,g,z,chg,touch:t}}
+
+// ---- 焼き込み：塗りの変わった所とその周りだけを、作り直して侵食する
+const PEAK={1:[820,1900,4.5],2:[450,1150,4],3:[150,430,3]},BASE={1:[20,90,6],2:[60,330,9],3:[120,330,5],4:[330,900,5],5:[10,40,4]};
+const APRON=10;
+function bake(S,opt,tick){opt=opt||{};const iters=opt.iters??90,z0=S.z,paint=S.paint,baked=S.baked,g=S.g.slice(),ch=new Uint8Array(N);let n=0;
+ for(let i=0;i<N;i++)if(paint[i]!==baked[i]){ch[i]=1;n++}
+ let q=graph(S.rivers);const cut=new Set(S.carve.filter(c=>q.at[c]>=0));const touch=opt.touch;if(!n&&!cut.size&&!touch)return{S,n:0};
+ // 1) 陸と水
+ const nl=new Uint8Array(N);let anyWater=false;
+ for(let i=0;i<N;i++)if(ch[i]){const p=paint[i];if(p===6||p===7){if(g[i])anyWater=true;g[i]=0;if(p===6)nl[i]=1}else if(!g[i]&&p>=1&&p<=5)g[i]=p===1||p===2?4:p===3?3:1;else if(!g[i]&&!p&&(baked[i]>=6))g[i]=1}
+ const z=new Float32Array(N);for(let i=0;i<N;i++)z[i]=g[i]?Math.max(2,z0[i]):0;for(let i=0;i<N;i++)if(!g[i]&&!S.g[i])z[i]=z0[i];
+ // 2) 素の高さ
+ const w=new Float32Array(N);
+ if(n){const wt=near(ch).d,prot=i=>!ch[i]&&(paint[i]===4||paint[i]===5||paint[i]===6)&&paint[i]===baked[i];
+  for(let i=0;i<N;i++)if(g[i]&&wt[i]<APRON)w[i]=ch[i]?1:smooth(1-wt[i]/APRON)*(prot(i)?.35:paint[i]?.7:1);
+  const base=z.slice();
+  // 平地は下げる（周りはゆるい坂でつなぐ）
+  const low=new Uint8Array(N);for(let i=0;i<N;i++)low[i]=ch[i]&&(paint[i]===4||paint[i]===5)?1:0;
+  if(low.some(v=>v)){const nr=near(low),t=new Float32Array(N);for(let i=0;i<N;i++)if(low[i])t[i]=paint[i]===5?Math.min(18,8+z0[i]*.02):Math.max(6,16+Math.min(260,z0[i])*.22+fbm(i%W,i/W|0,51)*14);const ts=blur(t,1);
+   for(let i=0;i<N;i++){if(!g[i]||nr.d[i]>APRON)continue;if(low[i])z[i]=S.g[i]?Math.min(Math.max(z[i],4),t[i]):t[i];else{const v=t[nr.n[i]]+nr.d[i]*26;if(v<z[i])z[i]=z[i]+(v-z[i])*w[i]}}}
+  // 山・丘は、塗りの内側ほど高く。頂の並びに揺らぎをつけて尾根にする
+  const cls=[[3,[3]],[2,[2,1]],[1,[1]]];
+  for(const [k,set] of cls){const m=new Uint8Array(N);let any=0;for(let i=0;i<N;i++)if(set.includes(paint[i])){m[i]=1;if(ch[i]&&paint[i]===k)any=1}if(!any)continue;const inv=new Uint8Array(N);for(let i=0;i<N;i++)inv[i]=m[i]?0:1;
+   const din=near(inv).d,own=new Uint8Array(N);for(let i=0;i<N;i++)own[i]=ch[i]&&paint[i]===k?1:0;const nr=near(own),[lo,hi,sp]=PEAK[k],T=new Float32Array(N);
+   for(let i=0;i<N;i++)if(own[i])T[i]=(lo+(hi-lo)*(1-Math.exp(-(din[i]-.5)/sp)))*(1+fbm(i%W,i/W|0,60+k)*.3);
+   for(let i=0;i<N;i++){if(!g[i]||nr.d[i]>APRON)continue;if(own[i])z[i]=k===3&&S.g[i]?T[i]*.75+Math.min(z[i],500)*.25:T[i];else if(!ch[i]){const v=T[nr.n[i]]*Math.exp(-nr.d[i]/3.6)*.85;if(v>z[i])z[i]+=(v-z[i])*w[i]}}}
+  // 塗りを消した所は、元の地形の種類から起こす
+  for(const k of [1,2,3,4,5]){const m=new Uint8Array(N);let any=0;for(let i=0;i<N;i++){m[i]=g[i]===k?0:1;if(ch[i]&&!paint[i]&&g[i]===k)any=1}if(!any)continue;const din=near(m).d,[lo,hi,sp]=BASE[k];
+   for(let i=0;i<N;i++)if(ch[i]&&!paint[i]&&g[i]===k)z[i]=(lo+(hi-lo)*(1-Math.exp(-din[i]/sp)))*(1+fbm(i%W,i/W|0,70)*.3)}
+  // 海岸のそばは低く
+  const sea=new Uint8Array(N);for(let i=0;i<N;i++)sea[i]=g[i]?0:1;const sd=near(sea).d;for(let i=0;i<N;i++)if(w[i]>0&&sd[i]<3&&z[i]>base[i])z[i]=base[i]+(z[i]-base[i])*(.35+.65*sd[i]/3);
+  // 境目をなじませる
+  const zb=blur(z,1);for(let i=0;i<N;i++)if(w[i]>0)z[i]+=(zb[i]-z[i])*.5*w[i];
+ }
+ // 手で削った・盛った所は、高さはそのままに水の流れだけをかける
+ if(touch){const td=near(touch).d,p=opt.power||1;for(let i=0;i<N;i++)if(g[i]&&td[i]<4)w[i]=Math.max(w[i],smooth(1-td[i]/4)*p)}
+ // 湖の水面は、岸のいちばん低い所に合わせる
+ if(nl.some(v=>v)){const wt=waters(g);for(const L of wt.list){if(L.ocean||!L.cells.some(c=>nl[c]))continue;let lv=1e9;for(const c of L.cells)for(let k=0;k<8;k++){const x=c%W+DX[k],y=(c/W|0)+DY[k];if(x<0||y<0||x>=W||y>=H)continue;const j=y*W+x;if(g[j])lv=Math.min(lv,z[j])}lv=lv>1e8?0:Math.max(0,Math.round(lv-2));for(const c of L.cells)z[c]=lv}}
+ // 3) 侵食（流れの強さ×傾き、下流から陰解法で解く）と、斜面のなだらか化。変わる範囲だけを計算する
+ if(iters&&w.some(v=>v>0)){const f=flow(z,g,sinks(g,S.rivers));erode(z,g,w,paint,f,accum(f),iters,tick)}
+ // 4) 川：作り直した所に入る川だけ引き直す
+ const T={...S,z,g};
+ if((n||touch)&&!opt.noRivers){const hitN=new Uint8Array(q.x.length);let any=false;const dn=near(Uint8Array.from(ch,(v,i)=>v&&g[i]?1:0)).d;const tch=opt.reroute?touch:null;for(let i=0;i<q.x.length;i++){const c=cellOf(q.x[i],q.y[i]);if((tch&&tch[c])||(g[c]&&dn[c]<2.1)||(ch[c]&&!g[c])){hitN[i]=1;any=true}}
+  // 湖になった所の下流は、湖の出口の川として残す
+  const wt=waters(g),add=[];for(let i=0;i<q.x.length;i++){const nx=q.next[i];if(nx<0)continue;const c=cellOf(q.x[i],q.y[i]),e=cellOf(q.x[nx],q.y[nx]);if(ch[c]&&!g[c]&&nl[c]&&g[e])add.push(i)}
+  if(any){const old=q,keep=new Set(q.starts.map(s=>s.n));q={x:old.x,y:old.y,a:old.a,next:old.next.slice(),at:new Int32Array(N).fill(-1),starts:old.starts.filter(s=>{const c=cellOf(old.x[s.n],old.y[s.n]);return s.k==='out'||g[c]})};
+   const dead=i=>hitN[i]&&!keep.has(i)&&!add.includes(i);for(let i=0;i<q.x.length;i++)if(!dead(i)){const c=cellOf(q.x[i],q.y[i]);if(q.at[c]<0)q.at[c]=i}
+   const loose=[];for(let i=0;i<q.x.length;i++){if(dead(i)){q.next[i]=-1;continue}const nx=q.next[i];if(nx>=0&&dead(nx)){q.next[i]=-1;loose.push(i)}else if(nx<0&&g[cellOf(q.x[i],q.y[i])])loose.push(i)}
+   let oid=Math.max(0,...S.rivers.filter(r=>r.k==='out').map(r=>r.id));const seenL=new Set();for(const i of add){const l=wt.lab[cellOf(q.x[i],q.y[i])];if(l<0||wt.list[l].ocean||seenL.has(l))continue;seenL.add(l);q.starts.push({k:'out',id:++oid,n:i})}
+   const live=new Set(q.starts.map(s=>s.n));for(const s of q.starts){let k=s.n,c=0;while(k>=0&&c++<4000){live.add(k);k=q.next[k]}}
+   const {f,A}=hydro(T,q);loose.sort((a,b)=>z[cellOf(q.x[a],q.y[a])]-z[cellOf(q.x[b],q.y[b])]);
+   for(const i of loose)if(live.has(i)){const c=cellOf(q.x[i],q.y[i]);if(g[c]||q.starts.some(s=>s.n===i))trace(q,i,f,A,g,cut)}}
+  // 塗った川に水が通っていなければ、上流の端に水源を置いて通す
+  const seen=new Uint8Array(N);let id=nextId(S);for(let s=0;s<N;s++){if(paint[s]!==5||!ch[s]||seen[s]||!g[s])continue;const st=[s],cs=[];seen[s]=1;let wet=0;while(st.length){const i=st.pop();cs.push(i);if(q.at[i]>=0)wet++;for(let k=0;k<8;k++){const x=i%W+DX[k],y=(i/W|0)+DY[k];if(x<0||y<0||x>=W||y>=H)continue;const j=y*W+x;if(paint[j]===5&&ch[j]&&!seen[j]&&g[j]){seen[j]=1;st.push(j)}}}
+   if(cs.length<3||wet>cs.length*.4)continue;const top=cs.reduce((a,b)=>z0[b]>z0[a]?b:a),far=cs.reduce((a,b)=>Math.hypot(b%W-top%W,(b/W|0)-(top/W|0))>Math.hypot(a%W-top%W,(a/W|0)-(top/W|0))?b:a);
+   const inC=new Set(cs),z2=z.slice();for(const c of cs)z2[c]=-400;const p=route({z:z2.map((v,i)=>inC.has(i)?0:v+600),g,rivers:[]},top,far,'river');if(!p)continue;const {f,A}=hydro(T,q);if(q.at[top]>=0)continue;
+   const n0=addNode(q,top%W+.5,(top/W|0)+.5,Math.max(4,Math.sqrt(A[top])),top);q.starts.push({k:'src',id:id++,n:n0});cut.add(top);const pc=[];let end=null;for(const c of p.slice(1)){if(!g[c]){end={n:-1,x:c%W+.5,y:(c/W|0)+.5};break}if(q.at[c]>=0){end={n:q.at[c]};break}pc.push(c)}const e=lay(q,n0,pc,A,end,cut);if(!end)trace(q,e,f,A,g,cut)}
+ }
+ const rivers=opt.noRivers?S.rivers:lines(q);
+ // 5) 新しく引いた川の谷を刻む（下流へ必ず下がる）
+ if(!opt.noRivers){const lev=new Float32Array(N).fill(1e9),m=new Uint8Array(N);for(const r of rivers){let L=1e9;for(let i=0;i<r.p.length;i+=3){const c=cellOf(r.p[i],r.p[i+1]);if(!g[c]){L=Math.min(L,z[c]>0?z[c]:1e9);continue}L=Math.min(L-.15,z[c]);if(cut.has(c)){lev[c]=Math.min(lev[c],Math.max(3,L-Math.min(14,2+r.p[i+2]*.25)));m[c]=1}}}
+  const nr=near(m);const src=z.slice();for(let i=0;i<N;i++)if(g[i]&&nr.d[i]<4.5&&nr.n[i]>=0){const L=lev[nr.n[i]];if(src[i]>L)z[i]=L+(src[i]-L)*smooth(nr.d[i]/4.5)}}
+ for(let i=0;i<N;i++)z[i]=g[i]?Math.max(2,Math.round(z[i])):Math.round(z[i]);
+ let R={...S,z,g,baked:paint,rivers,carve:[],lastId:Math.max(S.lastId||0,...rivers.filter(r=>r.k==='src').map(r=>r.id))};
+ // 新しい湖に川が流れ込むのに出口がなければ、いちばん低い岸から出口の川を引く
+ if(!opt.noRivers&&nl.some(v=>v)){const wt=waters(g);for(const L of wt.list){if(L.ocean||!L.cells.some(c=>nl[c]))continue;const inn=R.rivers.some(r=>wt.lab[cellOf(r.p[r.p.length-3],r.p[r.p.length-2])]===L.id),has=R.rivers.some(r=>r.k==='out'&&lakeNear(wt,cellOf(r.p[0],r.p[1]))===L.id);if(inn&&!has){const o=addOutlet(R,L.id);if(o.S)R={...o.S,carve:[]}}}}
+ const p=plains(R),dm=near(Uint8Array.from(w,(v,i)=>v>0||cut.has(i)?1:0)).d;R.p=S.p.slice();for(let i=0;i<N;i++)if(dm[i]<6)R.p[i]=p[i];
+ return{S:R,n:n+cut.size}}
+// 平野の候補：低い・ゆるい・水に近い
+function plains(S){const {z,g,d}=S,o=new Uint8Array(N),rn=near(riverCells(S.rivers)).d,sea=new Uint8Array(N);for(let i=0;i<N;i++)sea[i]=g[i]?0:1;const cn=near(sea).d,zs=blur(z,1);
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;if(!g[i]||z[i]>220)continue;const s=Math.hypot(zs[i+1]-zs[i-1],zs[i+W]-zs[i-W])/2;if(s<20&&(rn[i]<=8&&(!d[i]||rn[i]<=3)||cn[i]<=5&&!d[i]))o[i]=1}
+ const b=blur(Float32Array.from(o),1);for(let i=0;i<N;i++)o[i]=g[i]&&b[i]>.5?1:0;return o}
+
+// ---- ランダムな世界地図。同じ番号(seed)と設定なら、いつも同じ地図になる
+function generate(o,tick){const sd=(o.seed>>>0)%1000000,rnd=(i,j)=>hash(i,j||0,sd+17),z=new Float32Array(N),g=new Uint8Array(N),d=new Uint8Array(N),say=p=>tick&&tick(p);
+ // 向きを変えながら重ねた雑音(-1〜1)
+ const oct=(x,y,s,k,n)=>{let a=0,t=0,p=1;for(let i=0;i<n;i++){const c=Math.cos(1.1*i+.5),q=Math.sin(1.1*i+.5);a+=p*vnoise((x*c-y*q)/k+90,(x*q+y*c)/k+90,sd+s+i*7);t+=p;k/=2;p*=.55}return a/t*2-1};
+ const type=o.type==='any'||!o.type?['one','some','isles'][Math.floor(rnd(1)*3)]:o.type;
+ // 1) 陸の形：大陸の中心を散らし、輪郭を雑音でくずす。広さは割合で決める
+ const nC=type==='one'?1+(rnd(2)>.5?1:0):type==='some'?3+Math.floor(rnd(2)*3):13+Math.floor(rnd(2)*6),cs=[];
+ for(let i=0;i<nC;i++){let b=null,bd=-1;for(let k=0;k<12;k++){const p=[W*(.16+.68*rnd(i*20+k,3)),H*(.18+.64*rnd(i*20+k,4))],m=cs.length?Math.min(...cs.map(c=>Math.hypot(c[0]-p[0],c[1]-p[1]))):type==='one'?200-Math.hypot(p[0]-W/2,p[1]-H/2):1;if(m>bd){bd=m;b=p}}
+  const r=(type==='one'?(i?55:105):type==='some'?58:21)*(.75+.5*rnd(i,5));cs.push([...b,r,.7+.6*rnd(i,6),rnd(i,7)*3.14])}
+ const f=new Float32Array(N),rough=type==='isles'?.75:.55;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const u=x+oct(x,y,100,46,3)*17,v=y+oct(x,y,140,46,3)*17;let b=0;for(const c of cs){const a=Math.cos(c[4]),q=Math.sin(c[4]),dx=(u-c[0]),dy=(v-c[1]),e=((dx*a+dy*q)/c[3])**2+((-dx*q+dy*a)*c[3])**2;b=Math.max(b,Math.exp(-e/(c[2]*c[2])))}
+  const e=Math.min(x,y,W-1-x,H-1-y),ee=(1-Math.pow(Math.pow(Math.abs(x/W*2-1),3)+Math.pow(Math.abs(y/H*2-1),3),1/3))*125+oct(x,y,160,44,4)*26;f[y*W+x]=b*1.15+oct(u,v,180,38,5)*rough+oct(x,y,200,11,3)*.13-(1-smooth(ee/44))*2.1-(e<4?9:0)}
+ const srt=Float32Array.from(f).sort(),th=Math.max(-3,srt[Math.floor(N*(1-clamp(o.land/100,.03,.8)))]);for(let i=0;i<N;i++)g[i]=f[i]>th?1:0;
+ // 小さすぎる島と池をならす
+ const inv=Uint8Array.from(g,v=>v?0:1);{const w=waters(inv);for(const L of w.list)if(L.n<(type==='isles'?7:14))for(const c of L.cells)g[c]=0}
+ {const w=waters(g);for(const L of w.list)if(!L.ocean&&(L.n<20||!o.lakes))for(const c of L.cells)g[c]=1}say(.1);
+ // 2) 標高：海からの距離で台地を、尾根の雑音で山脈を作り、水の流れで削る
+ const sea=near(Uint8Array.from(g,v=>v?0:1)).d,mt=clamp(o.mountain/100,0,1);let mx=1;
+ for(let i=0;i<N;i++){if(!g[i])continue;const x=i%W,y=i/W|0,u=x+oct(x,y,220,30,2)*9,v=y+oct(x,y,240,30,2)*9,c=1-Math.exp(-sea[i]/13),rg=1-Math.abs(oct(u,v,260,52,3)),belt=smooth((oct(x,y,300,85,2)+.25+mt*.75)*1.1),hill=(oct(u,v,330,20,4)+1)/2;
+  z[i]=6+c*70+c*hill*hill*330+Math.pow(rg,4.2)*belt*(.35+mt)*1750*smooth(sea[i]/13)*(.75+.5*hill);if(z[i]>mx)mx=z[i]}
+ const top=Math.min(2300,500+mt*1900);if(mx>top)for(let i=0;i<N;i++)z[i]*=1-(1-top/mx)*smooth(z[i]/mx);
+ const none=new Uint8Array(N),w1=new Float32Array(N);for(let i=0;i<N;i++)w1[i]=g[i]?1:0;const fl=flow(z,g,sinks(g,[]));erode(z,g,w1,none,fl,accum(fl),70,p=>say(.15+p*.6));for(let i=0;i<N;i++)z[i]=g[i]?Math.max(2,z[i]):0;
+ // 3) 砂漠：海から遠い低地をひとつ選ぶ
+ if(o.desert){let b=-1,bs=-1e9,land=0;for(let i=0;i<N;i++)if(g[i]){land++;const s=Math.min(30,sea[i])-z[i]/45+oct(i%W,i/W|0,400,40,1)*7;if(s>bs){bs=s;b=i}}if(b>=0){const r=clamp(Math.sqrt(land*.035/3.14),5,24);for(let i=0;i<N;i++)if(g[i]&&z[i]<800&&Math.hypot(i%W-b%W,(i/W|0)-(b/W|0))+oct(i%W,i/W|0,420,14,3)*r*.6<r)d[i]=1}}
+ // 4) 地形の種類
+ const wet=new Float32Array(N),ws=[];for(let i=0;i<N;i++)if(g[i]){wet[i]=oct(i%W,i/W|0,500,26,4);ws.push(wet[i])}ws.sort((a,b)=>a-b);const wt=ws.length?ws[Math.min(ws.length-1,Math.floor(ws.length*(1-clamp(o.forest/100,0,1))))]:0;
+ for(let i=0;i<N;i++)if(g[i])g[i]=z[i]>540?4:!d[i]&&o.forest>0&&wet[i]>=wt?2:z[i]>230?3:1;
+ // 5) 川：水が集まり始める所から、長く流れるものを選ぶ
+ let S={z,g,d,p:none,paint:none,baked:none,veg:new Uint8Array(N),rivers:[],carve:[],lastId:0};const nr=Math.round(clamp(o.rivers||0,0,80));
+ if(nr){const q=graph([]),{f:F,A}=hydro(S,q),don=new Float32Array(N),c=[],cut=new Set();for(let i=0;i<N;i++)if(F.recv[i]>=0)don[F.recv[i]]=Math.max(don[F.recv[i]],A[i]);
+  for(let i=0;i<N;i++){if(!g[i]||d[i]||z[i]<90||A[i]<22||don[i]>=22)continue;let k=i,n=0;while(k>=0&&g[k]&&n++<600)k=F.recv[k];if(n>=8)c.push([i,n+z[i]/25])}c.sort((a,b)=>b[1]-a[1]);const pick=[];
+  for(const [i] of c){if(pick.length>=nr)break;if(pick.some(k=>Math.hypot(k%W-i%W,(k/W|0)-(i/W|0))<11)||q.at[i]>=0)continue;pick.push(i);const n=addNode(q,i%W+.5,(i/W|0)+.5,Math.max(3,Math.sqrt(A[i])),i);q.starts.push({k:'src',id:pick.length,n});cut.add(i);trace(q,n,F,A,g,cut)}
+  S={...S,rivers:lines(q),carve:[...cut],lastId:pick.length};if(cut.size){S=bake(S,{iters:0}).S}}say(.95);
+ S.paint=S.baked=none;S.carve=[];S.p=plains(S);return{S,type}}
+const blank=()=>{const e=new Uint8Array(N);return{z:new Float32Array(N),g:new Uint8Array(N),d:new Uint8Array(N),p:new Uint8Array(N),paint:e,baked:e,veg:new Uint8Array(N),rivers:[],carve:[],lastId:0}};
+
+// ---- 表示用：4倍の段彩陰影と等高線
+const STOPS=[[0,[118,160,92]],[150,[160,186,110]],[400,[205,196,130]],[800,[190,150,100]],[1300,[150,112,84]],[1800,[200,190,185]],[2400,[245,245,245]]];
+const aux={};
+function relief(S,K,rect){K=K||4;const {z,g}=S,[cx0,cy0,cx1,cy1]=rect||[0,0,W,H];if(aux.g!==g){aux.g=g;aux.nl=near(Uint8Array.from(g,v=>v?1:0));aux.wat=waters(g)}if(aux.d!==S.d){aux.d=S.d;aux.dm=blur(Float32Array.from(S.d),1)}const {nl,wat,dm}=aux;
+ const R=3,gw=W*K,gh=H*K,px=cx0*K,py=cy0*K,w=(cx1-cx0)*K,h=(cy1-cy0)*K,bw=w+2*R,o=new Uint8ClampedArray(w*h*4),big=new Float32Array(bw*(h+2*R));
+ const zz=i=>g[i]?z[i]:nl.d[i]<3?Math.max(z[i],z[nl.n[i]]*.5):z[i];
+ const at=(x,y,f)=>{const fy=clamp((y+.5)/K-.5,0,H-1.001),fx=clamp((x+.5)/K-.5,0,W-1.001),y0=fy|0,x0=fx|0,v=fy-y0,u=fx-x0,i=y0*W+x0;return(f(i)*(1-u)+f(i+1)*u)*(1-v)+(f(i+W)*(1-u)+f(i+W+1)*u)*v};
+ const mg=i=>g[i]?1:0,md=i=>dm[i];for(let y=-R;y<h+R;y++)for(let x=-R;x<w+R;x++)big[(y+R)*bw+x+R]=at(clamp(px+x,0,gw-1),clamp(py+y,0,gh-1),zz);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const j=y*w+x,X=px+x,Y=py+y,mk=at(X,Y,mg);let r,q,b;if(mk<.5){const c=(Y/K|0)*W+(X/K|0),sh=nl.d[c]<=1.5?1:nl.d[c]<4?.5:0,lk=wat.lab[c]>=0&&!wat.list[wat.lab[c]].ocean;if(lk){r=58;q=112;b=148}else{r=36+sh*12;q=68+sh*16;b=96+sh*16}}
+  else{const J=(y+R)*bw+x+R,v=big[J];let k=0;while(k<STOPS.length-2&&v>=STOPS[k+1][0])k++;const [a0,c0]=STOPS[k],[a1,c1]=STOPS[k+1],t=clamp((v-a0)/(a1-a0),0,1);r=c0[0]+(c1[0]-c0[0])*t;q=c0[1]+(c1[1]-c0[1])*t;b=c0[2]+(c1[2]-c0[2])*t;
+   const dd=smooth((at(X,Y,md)-.25)*2)*.7;r+=(240-r)*dd;q+=(214-q)*dd;b+=(150-b)*dd;const s=clamp(1-((big[J+R]-big[J-R])*.8+(big[J+R*bw]-big[J-R*bw])*.8)/190,.5,1.32);r*=s;q*=s;b*=s;if(mk<.62){r*=.72;q*=.72;b*=.72}}
+  o[j*4]=r;o[j*4+1]=q;o[j*4+2]=b;o[j*4+3]=255}
+ return{x:px,y:py,w,h,data:o}}
+const MS=[[],[3,0],[0,1],[3,1],[1,2],[3,0,1,2],[0,2],[3,2],[2,3],[2,0],[0,1,2,3],[2,1],[1,3],[1,0],[0,3],[]];
+function iso(z,L,skip){const s=[];for(let y=0;y<H-1;y++)for(let x=0;x<W-1;x++){const i=y*W+x,a=z[i],b=z[i+1],c=z[i+W+1],d=z[i+W],k=(a>L?1:0)|(b>L?2:0)|(c>L?4:0)|(d>L?8:0);if(!k||k===15)continue;if(skip&&!skip[i]&&!skip[i+1]&&!skip[i+W]&&!skip[i+W+1])continue;
+  const e=j=>j===0?[x+.5+(L-a)/(b-a),y+.5]:j===1?[x+1.5,y+.5+(L-b)/(c-b)]:j===2?[x+.5+(L-d)/(c-d),y+1.5]:[x+.5,y+.5+(L-a)/(d-a)],S=MS[k];for(let j=0;j<S.length;j+=2){const p=e(S[j]),q=e(S[j+1]);s.push(p[0],p[1],q[0],q[1])}}return Float32Array.from(s)}
+function contours(S){const o=[];let mx=0;const zb=blur(S.z,1),z=new Float32Array(N);for(let i=0;i<N;i++){z[i]=S.g[i]?S.z[i]*.6+zb[i]*.4:S.z[i];if(z[i]>mx)mx=z[i]}for(let v=50;v<mx;v+=v<600?50:100)o.push([v,iso(z,v+.01,S.g)]);return o}
+const mask=(m)=>iso(Float32Array.from(m,v=>v?1:0),.5);
+function draw(S){return{relief:relief(S),cont:contours(S),coast:mask(S.g)}}
+
+// ---- 統計
+const chunk=(x,y)=>'ABCDEFGH'[clamp(x/40|0,0,7)]+(clamp(y/40|0,0,5)+1);
+function stats(S,places){places=places.length?places:[{x:0,y:0,name:''}];const {z,g}=S;let land=0,mx=0,sum=0,ds=0,pl=0;const bands=[0,0,0,0,0,0],lim=[100,300,600,1000,1500,1e9];for(let i=0;i<N;i++){if(S.p[i])pl++;if(!g[i])continue;land++;sum+=z[i];if(z[i]>mx)mx=z[i];if(S.d[i])ds++;bands[lim.findIndex(l=>z[i]<l)]++}
+ const nm=(x,y)=>{let b='',d=1e9;for(const p of places){const v=Math.hypot(p.x-x,p.y-y);if(v<d){d=v;b=p.name}}return b};const mouths=new Set();
+ const src=S.rivers.filter(r=>r.k==='src').map(r=>{const e=r.p.length-3,m=[r.p[e],r.p[e+1]];mouths.add(Math.round(m[0])+','+Math.round(m[1]));return{id:r.id,x:r.p[0],y:r.p[1],chunk:chunk(r.p[0],r.p[1]),near:nm(r.p[0],r.p[1]),z:Math.round(z[cellOf(r.p[0],r.p[1])]),len:r.p.length/3-1,mouth:chunk(m[0],m[1]),mnear:nm(m[0],m[1])}}).sort((a,b)=>a.id-b.id);
+ const lab=new Uint8Array(N),plains=[];for(let s=0;s<N;s++){if(!S.p[s]||lab[s])continue;const st=[s];lab[s]=1;let n=0,sx=0,sy=0,sz=0;while(st.length){const i=st.pop();n++;sx+=i%W;sy+=i/W|0;sz+=z[i];for(let k=0;k<8;k+=2){const x=i%W+DX[k],y=(i/W|0)+DY[k];if(x<0||y<0||x>=W||y>=H)continue;const j=y*W+x;if(S.p[j]&&!lab[j]){lab[j]=1;st.push(j)}}}if(n>=40)plains.push({n,x:sx/n,y:sy/n,z:Math.round(sz/n),chunk:chunk(sx/n,sy/n),near:nm(sx/n,sy/n)})}
+ return{land,max:mx,mean:Math.round(sum/(land||1)),desert:ds,plain:pl,bands,src,mouths:mouths.size,plains:plains.sort((a,b)=>b.n-a.n).slice(0,15)}}
+
+// ---- SRPG 地形エディタ用の JSON
+const LAYERS=['land','river','sandbar','shallow','rock','snow','gentle','falls','dirt','sand','road','bridge','low','p1','p2','forest','deep','mtn','slope','desert','dune','swamp','dead'];
+function gauss(a){const k=[.054,.244,.404,.244,.054],t=new Float32Array(N),o=new Float32Array(N);for(let i=0;i<N;i++){let s=0;for(let j=-2;j<=2;j++)s+=k[j+2]*a[(i/W|0)*W+clamp(i%W+j,0,W-1)];t[i]=s}for(let i=0;i<N;i++){let s=0;for(let j=-2;j<=2;j++)s+=k[j+2]*t[clamp((i/W|0)+j,0,H-1)*W+i%W];o[i]=s}return o}
+// 折れ線を、辺でつながるマス（4連結）にする
+function raster4(p,step){const o=[];let l=-1;const put=(x,y)=>{if(x<0||y<0||x>=W||y>=H)return;const c=y*W+x;if(c===l)return;if(l>=0){const lx=l%W,ly=l/W|0;if(lx!==x&&ly!==y)o.push(ly*W+x)}o.push(c);l=c};
+ for(let i=0;i+step<p.length;i+=step){const n=Math.max(1,Math.ceil(Math.hypot(p[i+step]-p[i],p[i+step+1]-p[i+1])*4));for(let k=0;k<=n;k++)put(Math.floor(p[i]+(p[i+step]-p[i])*k/n),Math.floor(p[i+1]+(p[i+step+1]-p[i+1])*k/n))}return o}
+function exportMap(S,rect,places,ways,opt){opt=opt||{};const [x0,y0,w,h]=rect,{g}=S,paint=S.paint,veg=S.veg,zs=gauss(S.z),riv=new Uint8Array(N),road=new Uint8Array(N);
+ for(const r of S.rivers)for(const c of raster4(r.p,3))if(g[c])riv[c]=1;
+ if(opt.road!==false)for(const l of ways)if(l.kind==='road')for(const c of raster4(l.p,2))if(g[c])road[c]=1;
+ const forest=i=>g[i]&&(veg[i]?veg[i]===1:g[i]===2),L={};for(const k of LAYERS)L[k]=Array.from({length:h},()=>new Array(w).fill(0));const lv=i=>zs[i]>=430?3:zs[i]>=300?2:zs[i]>=150?1:0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const X=x0+x,Y=y0+y;if(X<0||Y<0||X>=W||Y>=H)continue;const i=Y*W+X;if(!g[i])continue;L.land[y][x]=1;if(riv[i]){L.river[y][x]=1;if(road[i])L.bridge[y][x]=opt.bridge||2;continue}
+  const v=lv(i);if(v>=1)L.low[y][x]=1;if(v>=2)L.p1[y][x]=1;if(v>=3)L.p2[y][x]=1;
+  if(v>0){let edge=false,pl=false;for(let k=0;k<8;k++){const a=X+DX[k],b=Y+DY[k];if(a<0||b<0||a>=W||b>=H)continue;const j=b*W+a;if(lv(j)<v)edge=true;if(paint[j]===4)pl=true}const s=Math.hypot(zs[Math.min(N-1,i+1)]-zs[Math.max(0,i-1)],zs[Math.min(N-1,i+W)]-zs[Math.max(0,i-W)])/2;if(edge&&(s<26||pl))L.gentle[y][x]=1}
+  const p=paint[i];let m=p===1?3:p===2?2:p===3?1:p===4||p===5?0:g[i]===3?1:g[i]===4?(S.z[i]>=430?3:2):0;if(road[i])m=0;
+  if(S.d[i])L.desert[y][x]=1;
+  if(road[i])L.road[y][x]=1;else if(m)L.mtn[y][x]=m;else if(forest(i)){let deep=true;for(let dy=-2;dy<=2&&deep;dy++)for(let dx=-2;dx<=2;dx++){const a=X+dx,b=Y+dy;if(a<0||b<0||a>=W||b>=H||Math.abs(dx)+Math.abs(dy)>2)continue;const j=b*W+a;if(!forest(j)||riv[j]){deep=false;break}}L[deep?'deep':'forest'][y][x]=1}}
+ const inn=places.filter(p=>p.x>=x0&&p.y>=y0&&p.x<x0+w&&p.y<y0+h).map(p=>({kind:p.kind,name:p.name,x:Math.floor(p.x)-x0,y:Math.floor(p.y)-y0,world:[Math.floor(p.x),Math.floor(p.y)]}));
+ return{W:w,H:h,coastStyle:'grass',autodiag:true,layers:L,spray:Array.from({length:h*4},()=>new Array(w*4).fill(0)),name:opt.name||'map01',origin:{x:x0-(opt.base||[0,0])[0],y:y0-(opt.base||[0,0])[1]},chipSize:48,world:{x:x0,y:y0},places:inn}}
+
+G.Core={generate,blank,coastField,ragged,lakeLock,coastFinish,settle,W,H,N,cellOf,near,blur,waters,lakeNear,flow,accum,graph,lines,addSource,delStart,moveSource,addOutlet,guide,nearestNode,route,candidates,bake,plains,draw,relief,contours,mask,stats,chunk,exportMap,riverCells,clamp};
+if(typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope)G.onmessage=e=>{const {id,op,a}=e.data;try{let r;if(op==='bake'){r=bake(a.S,a.opt,p=>G.postMessage({id,p}));r.draw=draw(r.S)}else if(op==='draw')r=draw(a.S);else if(op==='gen'){r=generate(a.o,p=>G.postMessage({id,p}));r.draw=draw(r.S)}else if(op==='cont')r=contours(a.S);const t=[];const d=r.draw||r;if(d.relief)t.push(d.relief.data.buffer);G.postMessage({id,r},t)}catch(x){G.postMessage({id,err:String(x&&x.stack||x)})}};
+})(typeof self!=='undefined'?self:globalThis);
+
+</script>
+<script>
+{
+const C=window.Core,{W,H,N}=C,$=i=>document.getElementById(i);
+const el=(t,p,...k)=>{const e=document.createElement(t);for(const a in p||{}){if(a==='css')e.style.cssText=p[a];else if(a==='data')Object.assign(e.dataset,p[a]);else if(a.startsWith('aria')||a==='for'||a==='list')e.setAttribute(a,p[a]);else e[a]=p[a]}e.append(...k.flat().filter(x=>x!==null&&x!==undefined&&x!==false));return e};
+const PCOL=[null,[245,245,250],[150,90,50],[214,170,80],[120,200,90],[50,120,235],[90,175,215],[25,60,110]],PNAME=['','高い山','山','丘','平地','川','湖','海'],GNAME=['水','平地','森','丘陵','山地','川あと'];
+const KIND={castle:['城','#d2473a'],fort:['砦','#8a5a34'],town:['町','#f2c14e'],village:['村','#7cc35a'],other:['その他施設','#a77bd8'],name:['地名','#ffffff']};
+const PUB=!!(window.WME&&window.WME.pub),BASE=PUB?[0,0]:[110,120];
+const LAY=[['base','標高（段彩と陰影）','#b9a46c',1],['contour','等高線','#4a3a28',1],['paint','塗った地形','#c0504d',0],['forest','森','#2f6b35',0],['plains','平野の候補','#ffd65a',0],['river','川','#2a6ed2',1],['src','水源','#e2573f',1],['ways','街道・国境','#f0c890',1],['places','地名・拠点','#ffffff',1],['grid','区画（40×40マス）','#ffffff',1],['cells','マス目（拡大時）','#9fb2b4',1]];
+const MODES=[...(PUB?[['make','新規','M12 3a9 9 0 1 0 .01 0M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18']]:[]),['view','見る','M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 9.5a2.5 2.5 0 1 0 .01 0'],['paint','地形','M3 19l6-11 4 6 2.5-4L21 19z'],['sculpt','標高','M3 20h18M5 16c3 0 3-7 7-7s4 7 7 7M12 3v3M8 4.500l1.500 2M16 4.500L14.500 6.500'],['coast','海岸','M3 9c3-4 5 1 8-2s4-4 10-3M3 15c2-1 3 1 5 0s3-1 5 0 3 1 5 0 2-1 3 0M3 19c2-1 3 1 5 0s3-1 5 0 3 1 5 0 2-1 3 0'],['veg','森・砂漠','M12 3l5 7h-3l4 6H6l4-6H7zM12 16v5'],['river','川と湖','M9 3c5 4-4 6 1 10s-2 5 1 8M15 3c4 4-3 6 1 10s-1 5 1 8'],['place','拠点','M5 21V8h3v3h2V8h4v3h2V8h3v13zM10.500 21v-4h3v4'],['way','道・国境','M7 21L10 3M17 21L14 3M12 5v2M12 11v2M12 17v2'],['export','書き出し','M12 3v11M8 10l4 4 4-4M4 16v4h16v-4'],['stats','統計','M5 20v-7M12 20V5M19 20v-11']];
+// ================= 状態。変更のたびに S を差し替え、古い S を「元に戻す」に積む
+let S=null,V=null,mode='view',lock=true,undo=[],redo=[],busy=false,touch=null,tok=0,running=false,again=false,act=null;
+const on={},ui={tool:1,r:4,veg:1,onlyLand:false,lakeKeep:true,preview:true,auto:true,sc:'low',pow:5,flow:true,co:'grab',cliff:false,lakeLock:true,rt:'sel',sel:null,cand:[],pk:'castle',psel:null,way:'road',wsel:null,follow:true,draft:null,rect:[120,120,40,40],split:null,gen:{seed:0,type:'any',land:40,mountain:50,forest:40,rivers:30,desert:true,lakes:true},wipe:true,road:true,bridge:2,ename:'map01'};
+const say=(t,ms)=>{const m=$('msg');m.textContent=t;m.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,ms||4200)};
+function commit(n,keepSel){undo.push(S);if(undo.length>60)undo.shift();redo=[];S={...S,...n};changed(undo[undo.length-1],keepSel)}
+function changed(p){const relief=p.z!==S.z||p.g!==S.g||p.d!==S.d||p.paint!==S.paint||p.baked!==S.baked;if(p.paint!==S.paint)overlay();if(p.veg!==S.veg||p.g!==S.g)forestLayer();if(p.p!==S.p)plainLayer();if(relief||p.carve!==S.carve)ui.auto&&pend()?kick(60):relief&&refresh();
+ if(ui.psel&&!S.places.some(x=>x.id===ui.psel))ui.psel=null;if(ui.wsel&&!S.ways.some(x=>x.id===ui.wsel))ui.wsel=null;if(p.rivers!==S.rivers)ui.cand=[];heads();panel();save();draw()}
+const step=(a,b)=>{if(!a.length||lock||act)return;tok++;touch=null;b.push(S);const p=S;S=a.pop();changed(p)};
+const pend=()=>{if(pend.a!==S.paint||pend.b!==S.baked){pend.a=S.paint;pend.b=S.baked;let n=0;for(let i=0;i<N;i++)if(S.paint[i]!==S.baked[i])n++;pend.n=n}return pend.n+S.carve.length};
+function heads(){$('undo').disabled=!undo.length||busy||lock;$('redo').disabled=!redo.length||busy||lock;const n=S?pend():0;$('bake').hidden=ui.auto;$('bake').disabled=!n||running||lock;$('bake').textContent=running?'焼き込んでいます…':n?`焼き込む（${n.toLocaleString()} マス）`:'焼き込む'}
+$('undo').onclick=()=>step(undo,redo);$('redo').onclick=()=>step(redo,undo);
+
+// ================= 計算（Web Worker。使えなければこの画面の中で計算する）
+let wk=null,seq=0;const calls=new Map();
+const slim=()=>({z:S.z,g:S.g,d:S.d,p:S.p,paint:S.paint,baked:S.baked,veg:S.veg,rivers:S.rivers,carve:S.carve,lastId:S.lastId});
+const src=$('core-src'),ready=(src&&src.textContent.length>99?Promise.resolve(src.textContent):fetch('core.js').then(r=>r.ok?r.text():Promise.reject())).then(t=>{const w=new Worker(URL.createObjectURL(new Blob([t],{type:'text/javascript'})));w.onmessage=e=>{const c=calls.get(e.data.id);if(!c)return;if(e.data.p!==undefined){c.p&&c.p(e.data.p);return}calls.delete(e.data.id);e.data.err?c.no(new Error(e.data.err)):c.ok(e.data.r)};w.onerror=()=>{wk=null;for(const c of calls.values())c.no(new Error('worker'));calls.clear()};wk=w}).catch(()=>{});
+const local=(op,a)=>{if(op==='draw')return C.draw(a.S);if(op==='cont')return C.contours(a.S);if(op==='gen'){const r=C.generate(a.o);r.draw=C.draw(r.S);return r}const r=C.bake(a.S,a.opt);r.draw=C.draw(r.S);return r};
+async function run(op,a,p){await ready;if(!wk){await new Promise(r=>setTimeout(r,30));return local(op,a)}try{return await new Promise((ok,no)=>{const id=++seq;calls.set(id,{ok,no,p});wk.postMessage({id,op,a})})}catch(e){if(wk)throw e;return local(op,a)}}
+const rc=document.createElement('canvas');
+const toPath=s=>{const p=new Path2D();for(let i=0;i<s.length;i+=4){p.moveTo(s[i],s[i+1]);p.lineTo(s[i+2],s[i+3])}return p};
+function show(d,z,g){rc.width=d.relief.w;rc.height=d.relief.h;rc.getContext('2d').putImageData(new ImageData(d.relief.data,d.relief.w,d.relief.h),0,0);const P=toPath;V={z,g,cont:d.cont.map(([v,s])=>[v,P(s)]),coast:P(d.coast)};if(hov)hover(hov[0]+.5,hov[1]+.5);draw()}
+let rtok=0,rtm=0;function refresh(){clearTimeout(rtm);rtm=setTimeout(async()=>{const t=++rtok,s=S,pv=(ui.preview||ui.auto)&&s.paint!==s.baked;try{const r=pv?await run('bake',{S:slim(),opt:{iters:0,noRivers:true}}):{S:s,draw:await run('draw',{S:slim()})};if(t===rtok)show(r.draw||C.draw(s),r.S.z,r.S.g)}catch(e){say('表示の計算に失敗しました。元に戻すか、ページを読み込み直してください。')}},60)}
+// ---- 地形の本計算。塗り・削り・川の変更が終わるたびに自動で走る（自動を切ったときはボタンで走る）
+let kt=0;const kick=ms=>{clearTimeout(kt);kt=setTimeout(()=>work(false),ms||0)};
+async function work(manual){if(running){again=true;return}if(!S||lock||act&&act.z||!pend()&&!touch)return;const s0=S,t0=touch,p0=ui.touchOpt||{},my=tok,n=pend();touch=null;running=true;++rtok;clearTimeout(rtm);heads();
+ const iters=n?90:p0.iters??25;
+ try{const r=await run('bake',{S:slim(),opt:{touch:t0,iters,reroute:true,power:p0.power}},v=>$('prog').style.width=v*100+'%');
+  if(my!==tok)again=true; // 計算中に「元に戻す」が押された
+  else if(S.z!==s0.z||S.g!==s0.g||S.rivers!==s0.rivers||S.carve!==s0.carve){if(t0)mergeTouch(t0);again=true} // 計算中に地形や川がさらに変わった
+  else{const old=new Set(s0.rivers.map(q=>q.k+q.id)),pre=manual||!undo.length?{...s0,paint:s0.baked}:undo[undo.length-1],{z,g,p,rivers,carve,lastId}=r.S,moved=S.d!==s0.d;if(manual){undo.push(S);redo=[]}
+   if(manual||!hist.length||Date.now()-Date.parse(hist[0].at)>6e5)keepHistory(pre);
+   S={...S,z,g,p,baked:s0.paint,rivers,carve,lastId};if(rivers!==s0.rivers)ui.cand=[];forestLayer();plainLayer();if(mode!=='veg')overlay();show(r.draw,z,g);if(moved)refresh();if(!act)panel();save();
+   const nw=rivers.filter(q=>!old.has(q.k+q.id));if(nw.length)say(nw.map(q=>q.k==='src'?'水源 '+q.id:'湖の出口の川').join('、')+' ができました。いらなければ「元に戻す」で取り消せます。',6000)}}
+ catch(e){if(t0)mergeTouch(t0);say('地形を計算できませんでした。塗りは残っています。もう一度塗るか、元に戻してください。');refresh()}
+ running=false;$('prog').style.width=0;heads();if(again){again=false;if(ui.auto&&(pend()||touch))kick();else refresh()}}
+function mergeTouch(t){if(!touch)touch=t.slice();else for(let i=0;i<N;i++)if(t[i])touch[i]=1}
+$('bake').onclick=()=>{if(!lock&&pend())work(true)};
+// 塗っている途中も、軽い計算で起伏を見せる
+let live=false;async function livePaint(){if(live||running||!ui.auto||!act||!act.stroke||act.z)return;live=true;const a=act;try{const r=await run('bake',{S:slim(),opt:{iters:12,noRivers:true}});if(act===a&&!running)show(r.draw||C.draw(S),r.S.z,r.S.g)}catch(e){}live=false;if(act===a&&a.dirty){a.dirty=0;livePaint()}}
+
+// ================= 重ねる絵
+const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c},oc=mk(),fc=mk(),pc=mk();
+function fillMask(c,f){const x=c.getContext('2d'),im=x.createImageData(W,H);for(let i=0;i<N;i++){const k=f(i);if(k){im.data.set(k,i*4);im.data[i*4+3]=k[3]??255}}x.putImageData(im,0,0)}
+const overlay=()=>fillMask(oc,i=>{const k=PCOL[S.paint[i]];return S.paint[i]===S.baked[i]?k&&[...k,105]:k||[255,120,90,150]}),isForest=i=>S.g[i]&&(S.veg[i]?S.veg[i]===1:S.g[i]===2);
+const forestLayer=()=>fillMask(fc,i=>isForest(i)?((i%W+(i/W|0))%2?[28,82,48,190]:[42,104,58,170]):null),plainLayer=()=>fillMask(pc,i=>S.p[i]?[255,214,90,95]:null);
+
+// ================= 地図の表示
+const box=$('box'),cv=$('cv');let ctx=cv.getContext('2d'),dpr=1,vw=0,vh=0,sc=1,ox=0,oy=0,fit=1,hov=null;
+function resize(){dpr=devicePixelRatio||1;const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;const f=fit,at=sc===f||!vw,cx=(vw/2-ox)/sc,cy=(vh/2-oy)/sc;vw=w;vh=h;cv.width=w*dpr;cv.height=h*dpr;fit=Math.min(vw/W,vh/H);if(at)fitView();else{sc=Math.max(sc,fit);ox=vw/2-cx*sc;oy=vh/2-cy*sc;clampV();draw()}}
+function fitView(){fit=Math.min(vw/W,vh/H);sc=fit;clampV();draw()}
+function clampV(){const a=W*sc,b=H*sc;ox=a<vw?(vw-a)/2:Math.min(0,Math.max(vw-a,ox));oy=b<vh?(vh-b)/2:Math.min(0,Math.max(vh-b,oy))}
+function zoomAt(f,x,y){const n=Math.min(fit*24,Math.max(fit,sc*f));ox=x-(x-ox)*n/sc;oy=y-(y-oy)*n/sc;sc=n;clampV();draw()}
+function fly(x,y,k){sc=Math.max(sc,fit*(k||4));ox=vw/2-x*sc;oy=vh/2-y*sc;clampV();draw()}
+let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paintMap()})}
+const poly=(p,s)=>{ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=s;i<p.length;i+=s)ctx.lineTo(p[i],p[i+1])};
+function paintMap(clean){if(!V||!S)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#24445f';ctx.fillRect(0,0,vw,vh);ctx.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);const px=1/sc;ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.imageSmoothingEnabled=true;if(on.base)ctx.drawImage(rc,0,0,W,H);else{ctx.fillStyle='#24445f';ctx.fillRect(0,0,W,H);ctx.imageSmoothingEnabled=false;if(!paintMap.m||paintMap.g!==V.g){paintMap.m=mk();fillMask(paintMap.m,i=>V.g[i]?[217,211,191]:null);paintMap.g=V.g}ctx.drawImage(paintMap.m,0,0)}
+ if(on.contour)for(const [v,p] of V.cont){const big=v%500===0,half=v%100;if(half&&sc<4.5||!big&&v%200&&sc<2)continue;ctx.strokeStyle=big?'rgba(40,26,12,.8)':half?'rgba(50,36,20,.24)':'rgba(50,36,20,.42)';ctx.lineWidth=(big?1.6:half?.6:.8)*px*Math.min(2,Math.max(1,sc/8));ctx.stroke(p)}
+ ctx.strokeStyle='rgba(20,34,40,.75)';ctx.lineWidth=1.1*px;ctx.stroke(V.coast);
+ ctx.imageSmoothingEnabled=false;if(on.plains)ctx.drawImage(pc,0,0);if(on.forest){ctx.globalAlpha=.8;ctx.drawImage(fc,0,0);ctx.globalAlpha=1}
+ if(on.paint){ctx.globalAlpha=.5;ctx.drawImage(oc,0,0);ctx.globalAlpha=1}
+ if(act&&act.tool==='water')ctx.drawImage(tc,0,0);
+ if(on.river)for(const r of S.rivers){const p=r.p,s=ui.sel&&ui.sel.k===r.k&&ui.sel.id===r.id&&mode==='river';if(s){ctx.strokeStyle='#ffd34d';ctx.lineWidth=Math.max(6*px,1.1);poly(p,3);ctx.stroke()}ctx.strokeStyle='#2a6ed2';for(let i=0;i+5<p.length;i+=3){ctx.lineWidth=Math.max(1.4*px,Math.min(.9,.12+p[i+2]*.018));ctx.beginPath();ctx.moveTo(i?(p[i-3]+p[i])/2:p[i],i?(p[i-2]+p[i+1])/2:p[i+1]);ctx.quadraticCurveTo(p[i],p[i+1],(p[i]+p[i+3])/2,(p[i+1]+p[i+4])/2);if(i+6>=p.length)ctx.lineTo(p[i+3],p[i+4]);ctx.stroke()}}
+ if(on.ways)for(const l of S.ways)way(l,px,l.id===ui.wsel&&mode==='way');
+ if(on.cells&&sc>=10){ctx.strokeStyle='rgba(255,255,255,.17)';ctx.lineWidth=px;const a=Math.max(0,-ox/sc|0),b=Math.min(W,Math.ceil((vw-ox)/sc)),c=Math.max(0,-oy/sc|0),d=Math.min(H,Math.ceil((vh-oy)/sc));ctx.beginPath();for(let x=a;x<=b;x++){ctx.moveTo(x,c);ctx.lineTo(x,d)}for(let y=c;y<=d;y++){ctx.moveTo(a,y);ctx.lineTo(b,y)}ctx.stroke()}
+ if(on.grid){ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=1.1*px;ctx.beginPath();for(let x=40;x<W;x+=40){ctx.moveTo(x,0);ctx.lineTo(x,H)}for(let y=40;y<H;y+=40){ctx.moveTo(0,y);ctx.lineTo(W,y)}ctx.stroke()}
+ if(mode==='export'&&!clean){const [x,y,w,h]=ui.rect;ctx.fillStyle='rgba(8,20,26,.5)';ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(x,y,w,h);ctx.fill('evenodd');ctx.strokeStyle='#ffd34d';ctx.lineWidth=2.5*px;ctx.strokeRect(x,y,w,h);const t=tiles();if(t.length>1){ctx.lineWidth=1.4*px;ctx.setLineDash([6*px,4*px]);for(const q of t)ctx.strokeRect(q.x,q.y,q.w,q.h);ctx.setLineDash([])}
+  const k=5.5*px;ctx.lineWidth=1.5*px;for(const [a,b] of HD){ctx.fillStyle='#ffd34d';ctx.strokeStyle='#10262e';ctx.beginPath();ctx.rect(x+w*(a+1)/2-k,y+h*(b+1)/2-k,k*2,k*2);ctx.fill();ctx.stroke()}}
+ if(ui.draft&&!clean){way({kind:ui.draft.kind,p:ui.draft.p},px,true);ctx.fillStyle='#ffd34d';for(const q of ui.draft.pts){ctx.beginPath();ctx.arc(q[0],q[1],4*px,0,7);ctx.fill()}}
+ if(hov&&!clean){ctx.strokeStyle='#fff';ctx.lineWidth=1.5*px;if(mode==='paint'||mode==='veg'||mode==='sculpt'||mode==='coast'){ctx.beginPath();ctx.arc(hov[0]+.5,hov[1]+.5,ui.r-.5,0,7);ctx.stroke()}else if(sc>=6)ctx.strokeRect(hov[0],hov[1],1,1)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);const F=(w,s)=>ctx.font=`${w} ${s}px "Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif`,Q=(x,y)=>[ox+x*sc,oy+y*sc],out=(x,y)=>x<-160||y<-30||x>vw+30||y>vh+30,T=(t,x,y,c,o)=>{ctx.lineWidth=3.5;ctx.strokeStyle=o||'rgba(20,24,26,.9)';ctx.strokeText(t,x,y);ctx.fillStyle=c||'#fff';ctx.fillText(t,x,y)};
+ ctx.textBaseline='middle';ctx.textAlign='left';if(on.grid){F(500,13);ctx.fillStyle='rgba(255,255,255,.85)';for(let i=0;i<8;i++)for(let j=0;j<6;j++){const [x,y]=Q(i*40,j*40);ctx.fillText('ABCDEFGH'[i]+(j+1),x+4,y+11)}}
+ if(on.src||mode==='river'){const r=Math.max(4,Math.min(9,sc*.9));F(700,Math.round(Math.max(11,Math.min(15,sc*1.4))));for(const s of S.rivers){const [x,y]=Q(s.p[0],s.p[1]);if(out(x,y))continue;const o=s.k==='out';ctx.beginPath();if(o)ctx.rect(x-r*.8,y-r*.8,r*1.6,r*1.6);else ctx.arc(x,y,r,0,7);ctx.fillStyle=o?'#2f8fb8':'#e2573f';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();if(!o)T(sc>=7?`${s.id}  ${Math.round(V.z[C.cellOf(s.p[0],s.p[1])])} m`:''+s.id,x+r+4,y)}}
+ if(mode==='river'&&!clean)for(const c of ui.cand){const [x,y]=Q(c.x,c.y);ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fillStyle='rgba(255,211,77,.35)';ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#ffd34d';ctx.stroke();F(700,13);T(`候補 ${c.z} m`,x+13,y,'#ffe9a8')}
+ if(on.ways&&sc>=4){F(500,13);ctx.textAlign='center';for(const l of S.ways)if(l.name){const m=(l.p.length/4|0)*2,[x,y]=Q(l.p[m],l.p[m+1]);if(!out(x,y))T(l.name,x,y-10,l.kind==='road'?'#ffe2b0':'#ffc4bb')}}
+ if(on.places||mode==='place')places(Q,out,T,F,clean);if(mode==='export'&&!clean){const [x,y,w,h]=ui.rect,[a,b]=Q(x,y);F(700,15);ctx.textAlign='left';T(`${w}×${h} マス`,C.clamp(a+2,6,Math.max(6,vw-150)),C.clamp(b-16,18,vh-40),'#ffe9a8')}$('zlv').textContent='×'+(sc/fit).toFixed(sc/fit<10?1:0)}
+function way(l,px,s){if(!l.p||l.p.length<4)return;const b=l.kind==='border';ctx.setLineDash([]);if(s){ctx.strokeStyle='#ffd34d';ctx.lineWidth=Math.max(7*px,1.1);poly(l.p,2);ctx.stroke()}const w=Math.max(2.4*px,b?.35:.42);ctx.strokeStyle=b?'rgba(255,255,255,.85)':'rgba(60,38,18,.85)';ctx.lineWidth=w+2*px;poly(l.p,2);ctx.stroke();ctx.strokeStyle=b?'#c8321e':l.kind==='guide'?'#2a6ed2':'#f0c890';ctx.lineWidth=w;if(b)ctx.setLineDash([w*2.6,w*2]);poly(l.p,2);ctx.stroke();ctx.setLineDash([])}
+const pfs=()=>Math.round(Math.max(13,Math.min(21,sc*2.6))),pr=()=>Math.max(6,Math.min(13,sc*1.1));
+const RANK={castle:0,name:1,fort:2,town:3,village:4,other:4};
+function places(Q,out,T0,F,clean){const fs=pfs(),r=pr(),used=[];F(700,fs);
+ // 縮小しているときは、名前どうしが重なる分だけ省く（印は必ず出す）
+ for(const i of [...S.places].sort((a,b)=>(b.id===ui.psel)-(a.id===ui.psel)||RANK[a.kind]-RANK[b.kind])){const T=(t,x,y)=>{const w=ctx.measureText(t).width,a=i.kind==='name'?x-w/2:x,q=[a,y-fs*.55,a+w,y+fs*.55];if(used.some(u=>q[0]<u[2]&&q[2]>u[0]&&q[1]<u[3]&&q[3]>u[1]))return;used.push(q);T0(t,x,y)};const [x,y]=Q(i.x,i.y);if(out(x,y))continue;const s=i.id===ui.psel&&mode==='place'&&!clean;
+ if(i.kind==='name'){ctx.textAlign='center';T(i.name,x,y);if(s){const w=ctx.measureText(i.name).width/2+5;ctx.strokeStyle='#ffd34d';ctx.lineWidth=2;ctx.strokeRect(x-w,y-fs*.7,w*2,fs*1.4)}continue}
+ ctx.lineWidth=2;ctx.strokeStyle='#1b1b1b';ctx.fillStyle=KIND[i.kind][1];ctx.beginPath();
+ if(i.kind==='castle'){const w=r*1.5,h=r*1.2,t=y-h/2,u=t-r*.45;ctx.moveTo(x-w/2,y+h/2);ctx.lineTo(x-w/2,u);for(let k=0;k<2;k++){const a=x-w/2+w*k*.4;ctx.lineTo(a+w*.2,u);ctx.lineTo(a+w*.2,t);ctx.lineTo(a+w*.4,t);ctx.lineTo(a+w*.4,u)}ctx.lineTo(x+w/2,u);ctx.lineTo(x+w/2,y+h/2);ctx.closePath()}
+ else if(i.kind==='fort')ctx.rect(x-r*.65,y-r*.65,r*1.3,r*1.3);else if(i.kind==='other'){const d=r*.85;ctx.moveTo(x,y-d);ctx.lineTo(x+d,y);ctx.lineTo(x,y+d);ctx.lineTo(x-d,y);ctx.closePath()}else ctx.arc(x,y,i.kind==='town'?r*.75:r*.5,0,7);ctx.fill();ctx.stroke();
+ if(i.kind==='fort'){ctx.beginPath();ctx.moveTo(x,y-r*.65);ctx.lineTo(x,y-r*1.55);ctx.stroke();ctx.fillStyle='#d2473a';ctx.beginPath();ctx.moveTo(x,y-r*1.55);ctx.lineTo(x+r*.7,y-r*1.3);ctx.lineTo(x,y-r*1.05);ctx.fill()}
+ if(s){ctx.strokeStyle='#ffd34d';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,r+4,0,7);ctx.stroke()}ctx.textAlign='left';T(i.name,x+r+4,y)}}
+function hitPlace(mx,my){const fs=pfs(),r=pr();ctx.font=`700 ${fs}px "Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif`;for(let k=S.places.length-1;k>=0;k--){const i=S.places[k],x=ox+i.x*sc,y=oy+i.y*sc,w=ctx.measureText(i.name).width;if(Math.abs(my-y)>Math.max(fs*.7,r+3))continue;if(i.kind==='name'?Math.abs(mx-x)<=w/2+6:Math.hypot(mx-x,my-y)<=r+6||mx>x&&mx<x+r+w+6)return i}return null}
+
+// ================= 書き出しの範囲：四辺と四隅の□で自由に広げ縮めする
+const HD=[[-1,-1],[1,-1],[1,1],[-1,1],[0,-1],[1,0],[0,1],[-1,0]];
+function tiles(){const [x,y,w,h]=ui.rect,n=ui.split??(w>120||h>120?120:0);if(!n)return[{x,y,w,h,c:1,r:1}];const cut=(a,l)=>{const o=[];for(let p=0;p<l;p+=n){const m=Math.min(n,l-p);o.push(m<5?[a+l-5,5]:[a+p,m])}return o};const X=cut(x,w),Y=cut(y,h);return Y.flatMap(([b,d],r)=>X.map(([a,e],c)=>({x:a,y:b,w:e,h:d,c:c+1,r:r+1})))}
+function handleAt(mx,my,touch){const [x,y,w,h]=ui.rect,t=touch?22:12;let best=null,bd=1e9;for(const [a,b] of HD){const dx=Math.abs(mx-(ox+(x+w*(a+1)/2)*sc)),dy=Math.abs(my-(oy+(y+h*(b+1)/2)*sc)),d=Math.max(dx,dy);if(d<=t&&d<bd){bd=d;best=[a,b]}}if(best)return best;
+ const L=ox+x*sc,U=oy+y*sc,r=L+w*sc,B=oy+(y+h)*sc,e=touch?12:7,iy=my>U&&my<B,ix=mx>L&&mx<r;if(iy&&Math.abs(mx-L)<e)return[-1,0];if(iy&&Math.abs(mx-r)<e)return[1,0];if(ix&&Math.abs(my-U)<e)return[0,-1];if(ix&&Math.abs(my-B)<e)return[0,1];return null}
+function dragRect(a,x,y){if(a.rm)ui.rect=[C.clamp(Math.round(x-a.rm[0]),0,W-ui.rect[2]),C.clamp(Math.round(y-a.rm[1]),0,H-ui.rect[3]),ui.rect[2],ui.rect[3]];
+ else if(a.rz){let [l,t,w,h]=a.r0,r=l+w,b=t+h;const u=Math.round(x-a.off[0]),v=Math.round(y-a.off[1]);if(a.rz[0]<0)l=C.clamp(u,0,r-5);if(a.rz[0]>0)r=C.clamp(u,l+5,W);if(a.rz[1]<0)t=C.clamp(v,0,b-5);if(a.rz[1]>0)b=C.clamp(v,t+5,H);ui.rect=[l,t,r-l,b-t]}
+ else{const [p,q]=a.rn,u=C.clamp(Math.floor(x),0,W-1),v=C.clamp(Math.floor(y),0,H-1),w=Math.abs(u-p)+1,h=Math.abs(v-q)+1;if(w>=5&&h>=5)ui.rect=[Math.min(u,p),Math.min(v,q),w,h]}
+ ui.rect.forEach((n,i)=>{const e=$('r'+i);if(e)e.value=n})}
+// 拡大中に画面の端まで引っぱると、地図が続きへ動く
+function edgePan(){const a=act;if(!a||!a.ex)return;if(a.pm&&moved){const [mx,my]=a.pm,e=26,f=(v,m)=>v<e?Math.min(14,(e-v)*.5):v>m-e?-Math.min(14,(v-m+e)*.5):0,dx=f(mx,vw),dy=f(my,vh);if(dx||dy){const p=ox,q=oy;ox+=dx;oy+=dy;clampV();if(p!==ox||q!==oy){dragRect(a,...cell(a.pm));draw()}}}requestAnimationFrame(edgePan)}
+const CUR=h=>!h?'':h[0]*h[1]>0?'nwse-resize':h[0]*h[1]<0?'nesw-resize':h[0]?'ew-resize':'ns-resize';
+
+// ================= マウスと指
+const pts=new Map();let last=null,space=false,moved=false;
+const at=e=>{const r=box.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]},cell=(m)=>[(m[0]-ox)/sc,(m[1]-oy)/sc],inside=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
+box.addEventListener('wheel',e=>{e.preventDefault();const m=at(e);zoomAt(Math.exp(-e.deltaY*.0015),...m)},{passive:false});
+box.addEventListener('contextmenu',e=>e.preventDefault());$('zoom').addEventListener('pointerdown',e=>e.stopPropagation());
+box.addEventListener('pointerdown',e=>{if(!S)return;box.focus({preventScroll:true});box.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);last=null;
+ if(pts.size>1){if(act&&act.stroke){S={...S,z:act.z?act.s0.z:S.z,g:act.coast?act.s0.g:S.g,paint:act.s0.paint,veg:act.s0.veg,d:act.s0.d};act=null;fillMask(tc,()=>null);overlay();forestLayer();refresh()}act={pan:1};moved=true;draw();return}
+ moved=false;const m=at(e),[x,y]=cell(m);act={pan:1,m};if(e.button!==0||space){box.classList.add('drag');return}
+ if(!lock){if(mode==='paint'||mode==='veg')beginStroke(x,y);else if(mode==='sculpt'){if(inside(x,y))beginSculpt(x,y)}else if(mode==='coast'){if(inside(x,y))beginCoast(x,y)}
+  else if(mode==='place'){const h=hitPlace(...m);if(h){ui.psel=h.id;panel();act={place:h,s0:S,dx:h.x-x,dy:h.y-y}}}
+  else if(mode==='river'&&ui.rt==='sel'){const s=S.rivers.find(r=>r.k==='src'&&Math.hypot(r.p[0]-x,r.p[1]-y)*sc<14);if(s){ui.sel={k:'src',id:s.id};panel();act={src:s,m}}}
+  else if(mode==='export'){const [a,b,w,h]=ui.rect,k=handleAt(...m,e.pointerType==='touch');act=k?{rz:k,r0:[...ui.rect],off:[k[0]<0?x-a:k[0]>0?x-a-w:0,k[1]<0?y-b:k[1]>0?y-b-h:0]}:x>=a&&y>=b&&x<a+w&&y<b+h?{rm:[x-a,y-b]}:{rn:[Math.floor(C.clamp(x,0,W-1)),Math.floor(C.clamp(y,0,H-1))]};act.ex=1;edgePan()}}
+ if(act.pan)box.classList.add('drag');draw()});
+box.addEventListener('pointermove',e=>{if(!S)return;const m=at(e),[x,y]=cell(m);const p=pts.get(e.pointerId);
+ if(p&&act){if(Math.abs(e.clientX-p[0])+Math.abs(e.clientY-p[1])>2)moved=true;
+  if(pts.size===2){pts.set(e.pointerId,[e.clientX,e.clientY]);const r=box.getBoundingClientRect(),[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),cx=(a[0]+b[0])/2-r.left,cy=(a[1]+b[1])/2-r.top;if(last){ox+=cx-last.cx;oy+=cy-last.cy;zoomAt(d/last.d,cx,cy)}last={d,cx,cy};return}
+  if(act.z)act.at=[x,y];else if(act.stroke)stroke(x,y);
+  else if(act.place){if(moved){const f=act.place.kind==='name'?v=>Math.round(v*4)/4:v=>Math.floor(v)+.5,nx=C.clamp(f(x+act.dx),0,W-.5),ny=C.clamp(f(y+act.dy),0,H-.5);S={...S,places:S.places.map(q=>q.id===act.place.id?{...q,x:nx,y:ny}:q)}}}
+  else if(act.src)act.to=[C.clamp(Math.floor(x),0,W-1)+.5,C.clamp(Math.floor(y),0,H-1)+.5];
+  else if(act.ex){act.pm=m;if(moved)dragRect(act,x,y)}
+  else if(moved){ox+=e.clientX-p[0];oy+=e.clientY-p[1];clampV()}
+  if(moved)pts.set(e.pointerId,[e.clientX,e.clientY])}
+ if(mode==='export'&&!act){const [a,b,w,h]=ui.rect;box.style.cursor=CUR(handleAt(...m,false))||(x>=a&&y>=b&&x<a+w&&y<b+h?'move':'crosshair')}hover(x,y);draw()});
+function up(e){if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);last=null;box.classList.remove('drag');const a=act;if(pts.size)return;act=null;if(!a||!S)return;const m=at(e),[x,y]=cell(m),ok=e.type==='pointerup'&&e.button===0;
+ if(a.z){a.coast?endCoast(a):endSculpt(a);return}
+ if(a.stroke){const p=a.s0;undo.push(p);if(undo.length>60)undo.shift();redo=[];changed({...p});return}
+ if(a.place){if(moved){undo.push(a.s0);redo=[];changed(a.s0)}return}
+ if(a.src){if(a.to&&moved)apply(C.moveSource(S,a.src.id,...a.to),'水源 '+a.src.id+' を動かしました。');return}
+ if(a.ex){panel();draw();return}
+ if(!moved&&ok&&!space&&!lock&&inside(x,y))click(x,y,m)}
+box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);box.addEventListener('pointerleave',()=>{if(!pts.size){hov=null;draw()}});
+box.addEventListener('dblclick',e=>{if(ui.draft){finish();return}if(mode==='view')zoomAt(2,...at(e))});
+$('zin').onclick=()=>zoomAt(1.6,vw/2,vh/2);$('zout').onclick=()=>zoomAt(1/1.6,vw/2,vh/2);$('zfit').onclick=fitView;
+function hover(x,y){if(!inside(x,y)){hov=null;return}const a=Math.floor(x),b=Math.floor(y),i=b*W+a;hov=[a,b];if(!V)return;const land=V.g[i],r=$('ro');r.textContent='';const lk=hover.g===S.g?hover.w:(hover.g=S.g,hover.w=C.waters(S.g)),isL=!land&&!S.g[i]&&!lk.list[lk.lab[i]].ocean;
+ r.append(el('b',{},land?Math.round(V.z[i])+' m':isL||S.paint[i]===6?'湖':'海'),`(${a}, ${b})　${C.chunk(a,b)} の (${a%40}, ${b%40})`+(land?`　${isForest(i)?'森':S.d[i]?'砂漠':GNAME[S.g[i]]==='森'?'草地':GNAME[S.g[i]]}`:'')+(S.paint[i]?`　塗り：${PNAME[S.paint[i]]}${S.paint[i]!==S.baked[i]?'（未反映）':''}`:S.baked[i]?'　塗りを消した所（未反映）':''))}
+
+// ---- 塗り
+function beginStroke(x,y){act={stroke:1,s0:S,l:null};if(mode==='paint')S={...S,paint:S.paint.slice()};else if(ui.veg<=2)S={...S,veg:S.veg.slice()};else S={...S,d:S.d.slice()};act.lk=C.waters(S.g);stroke(x,y)}
+function stroke(x,y){const l=act.l||[x,y],n=Math.max(1,Math.ceil(Math.hypot(x-l[0],y-l[1])*2)),r=ui.r-.5;act.l=[x,y];
+ for(let k=0;k<=n;k++){const cx=l[0]+(x-l[0])*k/n,cy=l[1]+(y-l[1])*k/n;for(let b=Math.max(0,Math.floor(cy-r));b<=Math.min(H-1,cy+r);b++)for(let a=Math.max(0,Math.floor(cx-r));a<=Math.min(W-1,cx+r);a++){if((a+.5-cx)**2+(b+.5-cy)**2>r*r+.25)continue;const i=b*W+a;
+  if(mode==='paint'){const t=ui.tool,wet=!S.g[i];if(t>=1&&t<=5&&wet){const lake=!act.lk.list[act.lk.lab[i]].ocean;if(lake?ui.lakeKeep:ui.onlyLand)continue}if(t>=6&&wet)continue;S.paint[i]=t}
+  else if(!S.g[i])continue;else if(ui.veg===1)S.veg[i]=S.g[i]===2?0:1;else if(ui.veg===2)S.veg[i]=S.g[i]===2?2:0;else S.d[i]=ui.veg===3?1:0}}
+ if(mode==='paint'){overlay();act.dirty=1;if(!live){act.dirty=0;livePaint()}}else if(ui.veg<=2)forestLayer();else if(ui.veg===3||ui.veg===4){fillMask(oc,i=>S.d[i]?[240,214,150]:null)}draw()}
+
+// ---- 標高を直接変えるブラシ。押している間、毎フレーム少しずつ効かせ、その部分だけ描き直す
+const CO={grab:['つまむ','#f3e3b5'],land:['陸を広げる','#78c85a'],sea:['海を広げる','#2f5f8a'],soft:['なめらか','#9cc77a'],rough:['入り組ませる','#b98a5a']};
+const SC={low:['削る','#7a4a2c'],high:['盛る','#d9b77a'],soft:['ならす','#9cc77a'],flat:['そろえる','#c3d69a'],water:['水で削る','#4aa3b8']};
+const tc=mk();
+function beginSculpt(x,y){act={stroke:1,z:1,s0:S,at:[x,y],t:performance.now(),cells:new Uint8Array(N),lv:S.z[C.cellOf(x,y)],tool:ui.sc};S={...S,z:S.z.slice()};sculptTick()}
+// ---- 海岸線のブラシ。陸らしさ m を動かし、0.5 を境に陸と海を決め直す
+function beginCoast(x,y){const g0=S.g,nl=C.near(Uint8Array.from(g0,v=>v?1:0)),a=act={stroke:1,z:1,coast:1,tool:ui.co,s0:S,from:[x,y],at:[x,y],t:performance.now(),m:C.coastField(g0),lock:ui.lakeLock?C.lakeLock(g0):null};
+ a.zf=new Float32Array(N);a.gf=new Uint8Array(N);for(let i=0;i<N;i++){const j=nl.n[i];a.zf[i]=g0[i]?S.z[i]:j<0?8:Math.min(60,S.z[j]*.5);a.gf[i]=g0[i]||(j<0?1:g0[j])||1}
+ if(a.tool==='rough')a.goal=C.ragged(g0,Math.random()*9999|0);S={...S,z:S.z.slice(),g:g0.slice()};coastTick()}
+function coastTick(){const a=act;if(!a||!a.coast)return;const now=performance.now(),dt=Math.min(.06,(now-a.t)/1000);a.t=now;const [x,y]=a.at,g0=a.s0.g,z0=a.s0.z,m=a.m;let x0,y0,x1,y1,hit=0;
+ if(a.tool==='grab'){const dx=x-a.from[0],dy=y-a.from[1];if(a.dx!==dx||a.dy!==dy){a.dx=dx;a.dy=dy;const R=Math.max(ui.r*2,Math.hypot(dx,dy)*1.7+ui.r),g=g0.slice(),z=z0.slice();x0=Math.max(0,Math.floor(x-R));y0=Math.max(0,Math.floor(y-R));x1=Math.min(W-1,Math.ceil(x+R));y1=Math.min(H-1,Math.ceil(y+R));
+   const sm=(f,u,v)=>{u=C.clamp(u,0,W-1.001);v=C.clamp(v,0,H-1.001);const p=u|0,q=v|0,s=u-p,t=v-q,i=q*W+p;return(f[i]*(1-s)+f[i+1]*s)*(1-t)+(f[i+W]*(1-s)+f[i+W+1]*s)*t};
+   for(let b=y0;b<=y1;b++)for(let q=x0;q<=x1;q++){const i=b*W+q,d=Math.hypot(q+.5-x,b+.5-y)/R;if(d>=1||a.lock&&a.lock[i])continue;const f=(1-d*d)*(1-d*d),u=q-dx*f,v=b-dy*f;if(sm(m,u,v)>.5){const j=Math.round(C.clamp(v,0,H-1))*W+Math.round(C.clamp(u,0,W-1));z[i]=Math.max(2,sm(a.zf,u,v));if(!g0[i])g[i]=a.gf[j]}else{g[i]=0;z[i]=g0[i]?0:z0[i]}}
+   S={...S,g,z};hit=1;const p=a.box;a.box=[x0,y0,x1,y1];if(p){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[2]);y1=Math.max(y1,p[3])}}}
+ else{const l=a.l||[x,y],n=Math.max(1,Math.ceil(Math.hypot(x-l[0],y-l[1])/Math.max(.5,ui.r/3))),r=ui.r,k0=dt/Math.sqrt(n),kd=k0*1.6+Math.hypot(x-l[0],y-l[1])/n/r*.3;a.l=[x,y];x0=W;y0=H;x1=y1=-1;
+  for(let k=1;k<=n;k++){const cx=l[0]+(x-l[0])*k/n,cy=l[1]+(y-l[1])*k/n;for(let b=Math.max(0,Math.floor(cy-r));b<=Math.min(H-1,cy+r);b++)for(let q=Math.max(0,Math.floor(cx-r));q<=Math.min(W-1,cx+r);q++){const i=b*W+q,d=Math.hypot(q+.5-cx,b+.5-cy)/(r+.3);if(d>=1||a.lock&&a.lock[i])continue;const f=(1-d*d)*(1-d*d);
+   if(a.tool==='land')m[i]=Math.min(1,m[i]+kd*ui.pow*f);else if(a.tool==='sea')m[i]=Math.max(0,m[i]-kd*ui.pow*f);else if(a.tool==='rough')m[i]+=(a.goal[i]-m[i])*Math.min(1,k0*ui.pow*1.5*f);
+   else{let t=0,c=0;for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){const X=q+u,Y=b+v;if(X>=0&&Y>=0&&X<W&&Y<H){t+=m[Y*W+X];c++}}m[i]+=(t/c-m[i])*Math.min(1,k0*ui.pow*5*f)}
+   if(m[i]>.5!==!!S.g[i])hit=1;x0=Math.min(x0,q);y0=Math.min(y0,b);x1=Math.max(x1,q);y1=Math.max(y1,b)}}
+  if(hit){const g=S.g.slice(),z=S.z;for(let b=y0;b<=y1;b++)for(let q=x0;q<=x1;q++){const i=b*W+q;if(a.lock&&a.lock[i])continue;const land=m[i]>.5;if(land&&!g[i]){g[i]=g0[i]||1;z[i]=g0[i]?z0[i]:ui.cliff?Math.max(8,a.zf[i]):8}else if(!land&&g[i]){g[i]=0;z[i]=g0[i]?0:z0[i]}}S={...S,g}}}
+ if(hit){V={...V,coast:toPath(C.mask(S.g))};drawPart(a,x0,y0,x1,y1,6)}
+ draw();requestAnimationFrame(coastTick)}
+function endCoast(a){const s0=a.s0,r=C.coastFinish(s0.g,s0.z,S.g,S.z,ui.cliff,a.tool==='grab',a.lock);if(!r.n){S={...S,g:s0.g,z:s0.z};refresh();if(touch)kick();return}
+ let paint=s0.paint,baked=s0.baked;if(r.chg.some((v,i)=>v&&(paint[i]||baked[i]))){const same=paint===baked;paint=paint.slice();baked=same?paint:baked.slice();for(let i=0;i<N;i++)if(r.chg[i])paint[i]=baked[i]=0}
+ undo.push(s0);if(undo.length>60)undo.shift();redo=[];tok++;S={...S,g:r.g,z:r.z,paint,baked};mergeTouch(r.touch);ui.touchOpt={iters:18,power:1};overlay();forestLayer();
+ const wet=p=>s0.g[C.cellOf(p.x,p.y)]&&!r.g[C.cellOf(p.x,p.y)],pl=S.places.filter(p=>p.kind!=='name'&&wet(p)).map(p=>p.name),sr=S.rivers.filter(q=>q.k==='src'&&wet({x:q.p[0],y:q.p[1]})).map(q=>q.id);if(pl.length||sr.length)say((pl.length?pl.join('、')+' が水の上になりました。拠点は残っているので、必要なら動かしてください。':'')+(sr.length?'水源 '+sr.join('、')+' は水の下になったので消えます。':'')+'「元に戻す」で取り消せます。',9000);
+ heads();save();kick()}
+// 変わった範囲だけを描き直し、等高線は計算が終わりしだい差し替える
+function drawPart(a,x0,y0,x1,y1,e){const {z,g}=S,w=C.relief({z,g,d:S.d},4,[Math.max(0,x0-e),Math.max(0,y0-e),Math.min(W,x1+e+1),Math.min(H,y1+e+1)]);rc.getContext('2d').putImageData(new ImageData(w.data,w.w,w.h),w.x,w.y);V={...V,z,g};if(!a.cw){a.cw=1;run('cont',{S:{z,g}}).then(c=>{a.cw=0;if(act===a){V={...V,cont:c.map(([v,p])=>[v,toPath(p)])};draw()}},()=>{})}if(hov)hover(hov[0]+.5,hov[1]+.5)}
+function sculptTick(){const a=act;if(!a||!a.z||a.coast)return;const now=performance.now(),dt=Math.min(.06,(now-a.t)/1000);a.t=now;const [x,y]=a.at,l=a.l||[x,y],n=Math.max(1,Math.ceil(Math.hypot(x-l[0],y-l[1])/Math.max(.5,ui.r/3)));a.l=[x,y];const z=S.z,g=S.g,r=ui.r,rate=ui.pow*80;let x0=W,y0=H,x1=-1,y1=-1;
+ for(let k=1;k<=n;k++){const cx=l[0]+(x-l[0])*k/n,cy=l[1]+(y-l[1])*k/n;for(let b=Math.max(0,Math.floor(cy-r));b<=Math.min(H-1,cy+r);b++)for(let q=Math.max(0,Math.floor(cx-r));q<=Math.min(W-1,cx+r);q++){const i=b*W+q,d=Math.hypot(q+.5-cx,b+.5-cy)/(r+.3);if(d>=1||!g[i])continue;const f=(1-d*d)*(1-d*d);
+  if(a.tool==='low')z[i]=Math.max(2,z[i]-rate*dt/Math.sqrt(n)*f);else if(a.tool==='high')z[i]=Math.min(3000,z[i]+rate*dt/Math.sqrt(n)*f);else if(a.tool==='flat')z[i]+=(a.lv-z[i])*Math.min(1,dt*ui.pow*1.4*f);
+  else if(a.tool==='soft'){let t=0,c=0;for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){const X=q+u,Y=b+v;if(X>=0&&Y>=0&&X<W&&Y<H&&g[Y*W+X]){t+=z[Y*W+X];c++}}z[i]+=(t/c-z[i])*Math.min(1,dt*ui.pow*2.5*f)}
+  if(f>.05)a.cells[i]=1;x0=Math.min(x0,q);y0=Math.min(y0,b);x1=Math.max(x1,q);y1=Math.max(y1,b)}}
+ if(x1>=0){if(a.tool==='water')fillMask(tc,i=>a.cells[i]?[74,163,184,120]:null);else drawPart(a,x0,y0,x1,y1,2)}
+ draw();requestAnimationFrame(sculptTick)}
+function endSculpt(a){fillMask(tc,()=>null);undo.push(a.s0);if(undo.length>60)undo.shift();redo=[];tok++;mergeTouch(a.cells);ui.touchOpt=a.tool==='water'?{iters:30+ui.pow*16,power:1.4}:{iters:ui.flow?28:0,power:1};heads();save();kick()}
+
+// ---- クリック（川・拠点・街道）
+function apply(r,t){if(r.err){say(r.err);panel();draw();return false}commit({rivers:r.S.rivers,carve:r.S.carve,lastId:r.S.lastId});if(t)say(t+(ui.auto?'':'「焼き込む」で谷が刻まれます。'));return true}
+const segD=(x,y,p,s)=>{let d=1e9;for(let i=0;i+s<p.length;i+=s){const a=p[i],b=p[i+1],u=p[i+s]-a,v=p[i+s+1]-b,t=C.clamp(((x-a)*u+(y-b)*v)/(u*u+v*v||1),0,1);d=Math.min(d,Math.hypot(a+u*t-x,b+v*t-y))}return d};
+function click(x,y,m){const cx=Math.floor(x)+.5,cy=Math.floor(y)+.5,tol=Math.max(1.2,12/sc);
+ if(mode==='place'){const it={id:'p'+Date.now().toString(36)+(S.places.length),kind:ui.pk,name:'新しい'+(ui.pk==='other'?'施設':KIND[ui.pk][0]),x:ui.pk==='name'?Math.round(x*4)/4:cx,y:ui.pk==='name'?Math.round(y*4)/4:cy};ui.psel=it.id;commit({places:[...S.places,it]});const n=$('pname');if(n){n.focus();n.select()}return}
+ if(mode==='river'){const cd=ui.cand.find(c=>Math.hypot(c.x-x,c.y-y)*sc<14);if(cd){const rest=ui.cand.filter(c=>c!==cd),r=C.addSource(S,cd.x,cd.y);if(apply(r,`水源 ${r.id} を足しました。`)){ui.cand=rest;panel();draw()}return}
+  if(ui.rt==='src'){const r=C.addSource(S,cx,cy);if(!r.err)ui.sel={k:'src',id:r.id};apply(r,`水源 ${r.id} を置きました。`);return}
+  if(ui.rt==='outlet'){const r=C.addOutlet(S,ui.lake,C.cellOf(x,y));ui.rt='sel';apply(r,'湖の出口の川を引きました。');panel();return}
+  if(ui.rt==='guide'){if(!ui.draft){const n=C.nearestNode(S.rivers,x,y,Math.max(2,16/sc));if(!n){say('まず、道筋を変えたい川か水源を押してください。');return}ui.sel={k:S.rivers[n.ri].k,id:S.rivers[n.ri].id};ui.draft={kind:'guide',pts:[[n.x,n.y]],p:[]}}else{ui.draft.pts.push([cx,cy]);redraft()}panel();draw();return}
+  let b=null,bd=tol;for(const r of S.rivers){const d=segD(x,y,r.p,3);if(d<bd){bd=d;b=r}}ui.sel=b&&{k:b.k,id:b.id};ui.lake=undefined;if(!b&&!S.g[C.cellOf(x,y)]){const wt=C.waters(S.g),l=wt.lab[C.cellOf(x,y)];if(!wt.list[l].ocean){ui.lake=l}}panel();draw();return}
+ if(mode==='way'){if(ui.draft){ui.draft.pts.push(snap(x,y));redraft();panel();draw();return}if(ui.way==='sel'){let b=null,bd=tol;for(const l of S.ways){const d=segD(x,y,l.p,2);if(d<bd){bd=d;b=l}}ui.wsel=b&&b.id;panel();draw();return}ui.wsel=null;ui.draft={kind:ui.way,pts:[snap(x,y)],p:[]};panel();draw()}}
+const snap=(x,y)=>{let b=null,d=Math.max(1.6,12/sc);for(const p of S.places){if(p.kind==='name')continue;const v=Math.hypot(p.x-x,p.y-y);if(v<d){d=v;b=p}}return b?[b.x,b.y]:[Math.floor(x)+.5,Math.floor(y)+.5]};
+function redraft(){const d=ui.draft,p=[...d.pts[0]];for(let k=1;k<d.pts.length;k++){const a=d.pts[k-1],b=d.pts[k];if(a[0]===b[0]&&a[1]===b[1])continue;const c=d.kind==='guide'?C.route(S,C.cellOf(...a),C.cellOf(...b),'river'):d.kind==='road'&&ui.follow?C.route(S,C.cellOf(...a),C.cellOf(...b),'road'):null;
+  if(c){const q=c.map(i=>[i%W+.5,(i/W|0)+.5]);for(let i=1;i<q.length;i++){const u=q[i-1],v=q[i],w=q[i+1]||v;p.push(...(i<q.length-1?[(u[0]+2*v[0]+w[0])/4,(u[1]+2*v[1]+w[1])/4]:b))}}else p.push(...b)}d.p=p.map(v=>Math.round(v*100)/100)}
+function finish(){const d=ui.draft;if(!d)return;if(d.p.length<4){ui.draft=null;panel();draw();return}
+ if(d.kind==='guide'){const r=C.guide(S,...d.pts[0],d.pts.slice(1));ui.draft=null;apply(r,'川の道筋を変えました。');return}
+ const l={id:'w'+Date.now().toString(36),kind:d.kind,name:'',p:d.p};ui.draft=null;ui.wsel=l.id;let wet=0;if(l.kind==='road')for(let i=0;i<l.p.length;i+=2)if(!S.g[C.cellOf(l.p[i],l.p[i+1])])wet++;commit({ways:[...S.ways,l]});if(wet)say('この街道は水の上を通っています。渡れない所がないか確かめてください。')}
+function cancel(){ui.draft=null;if(ui.rt==='outlet')ui.rt='sel';panel();draw()}
+function back(){if(!ui.draft)return;ui.draft.pts.pop();if(!ui.draft.pts.length)ui.draft=null;else redraft();panel();draw()}
+
+// ================= 右の欄
+const btn=(t,f,o)=>el('button',{type:'button',onclick:f,className:o&&o.on?'on':o&&o.go?'go':'',disabled:!!(o&&o.off)},o&&o.dot?el('span',{className:'dot',css:'background:'+o.dot}):null,t);
+const chk=(t,k,f)=>{const i=el('input',{type:'checkbox',id:'c-'+k,checked:ui[k]});i.onchange=()=>{ui[k]=i.checked;f&&f()};return el('label',{className:'c'},i,t)};
+const arm=(t,f)=>{const b=btn(t,()=>{if(b.a){f();return}b.a=1;b.textContent='もう一度押すと'+t;setTimeout(()=>{b.a=0;b.textContent=t},3000)});return b};
+const brush=()=>{const s=el('span',{},ui.r),i=el('input',{type:'range',id:'bs',min:1,max:15,value:ui.r});i.oninput=()=>{ui.r=+i.value;s.textContent=ui.r;draw()};return el('label',{className:'f'},'ブラシの大きさ ',s,' マス',i)};
+const where=(x,y)=>`(${Math.floor(x)}, ${Math.floor(y)})　${C.chunk(x,y)} の (${Math.floor(x)%40}, ${Math.floor(y)%40})`;
+const nameField=(id,v,f)=>{const i=el('input',{type:'text',id,value:v,maxLength:40});let t;i.oninput=()=>{clearTimeout(t);const val=i.value.slice(0,40);t=setTimeout(()=>f(val),450)};i.onblur=()=>{};return el('label',{className:'f'},'名前',i)};
+function edit(key,id,n){const p=S;undo.push(S);if(undo.length>60)undo.shift();redo=[];S={...S,[key]:S[key].map(v=>v.id===id?{...v,...n}:v)};heads();save();draw();return p}
+// ---- 新しい地図：ランダム生成と、海で塗りつぶす
+const newSeed=()=>1+Math.floor(Math.random()*999999);let making=false;
+function replaceWorld(n,t){if(S.g.some(v=>v))keepHistory({...S,paint:S.baked});tok++;touch=null;ui.sel=ui.psel=ui.wsel=null;ui.cand=[];ui.lake=undefined;commit({...n,...(ui.wipe?{places:[],ways:[]}:{})});fitView();if(t)say(t,6000)}
+async function makeWorld(fresh){if(making||running||lock)return;if(fresh||!ui.gen.seed)ui.gen.seed=newSeed();making=true;panel();say('世界を作っています…',60000);const s0=S;
+ try{const r=await run('gen',{o:ui.gen},p=>$('prog').style.width=p*100+'%');if(S===s0){const {z,g,d,p,paint,rivers,lastId}=r.S;replaceWorld({z,g,d,p,paint,baked:paint,veg:new Uint8Array(N),rivers,carve:[],lastId},'新しい世界ができました。「別の世界にする」で何度でも作り直せます。')}else say('作っている間に地図が変わったので、取りやめました。')}
+ catch(e){say('世界を作れませんでした。もう一度押してください。')}$('prog').style.width=0;making=false;panel()}
+function allSea(){const b=C.blank();replaceWorld({...b,baked:b.paint},'すべて海にしました。「海岸」の「陸を広げる」か「地形」で、好きな所に陸を作れます。')}
+function startCard(){const c=el('div',{id:'start',css:'position:absolute;inset:0;display:grid;place-items:center;background:#10262ecc;padding:16px;overflow:auto'}),off=()=>{c.remove();if(db)db.doc('meta/main').set({by:me,at:new Date().toISOString()}).catch(()=>{})},b=(t,d,f,go)=>el('button',{type:'button',className:go?'go':'',css:'width:100%;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 14px;text-align:left',onclick:()=>{off();f()}},el('b',{css:'font-size:16px'},t),el('span',{css:'font-weight:400;font-size:13.5px'},d));
+ for(const k of ['pointerdown','wheel','dblclick'])c.addEventListener(k,e=>e.stopPropagation());
+ c.append(el('div',{role:'dialog',css:'background:#16323d;border-radius:10px;padding:20px;width:min(460px,100%);display:grid;gap:10px'},el('h2',{css:'margin:0;font-size:20px'},'世界地図を始める'),b('ランダムに世界を作る','大陸・山脈・川・森のある世界を自動で作ります。あとから自由に直せます。',()=>{setMode('make');makeWorld(true)},1),b('海だけから始める','何もない海に、自分で陸を作っていきます。',()=>{ui.co='land';setMode('coast');say('海の上を押し続けると、陸ができます。',8000)}),b('バックアップを開く','前に保存したファイルの続きから始めます。',()=>$('file').click())));box.append(c);c.querySelector('button').focus()}
+const PANEL={
+make(){const g=ui.gen,rng=(t,k,lo,hi,u)=>{const v=el('span',{},g[k]),i=el('input',{type:'range',id:'g-'+k,min:lo,max:hi,value:g[k]});i.oninput=()=>{g[k]=+i.value;v.textContent=g[k]};return el('label',{className:'f'},t+' ',v,u,i)},ck=(t,k)=>{const i=el('input',{type:'checkbox',id:'g-'+k,checked:g[k]});i.onchange=()=>g[k]=i.checked;return el('label',{className:'c'},i,t)},n=el('input',{type:'number',id:'g-seed',min:1,max:999999,value:g.seed||''});n.onchange=()=>{g.seed=C.clamp(Math.round(+n.value)||0,0,999999);panel()};
+ const has=S.g.some(v=>v),wp=el('input',{type:'checkbox',id:'c-wipe',checked:ui.wipe});wp.onchange=()=>ui.wipe=wp.checked;
+ return[el('h2',{},'新しい地図'),el('p',{},'今の地図を、新しい世界と入れ替えます。「元に戻す」で取り消せます。'),el('label',{className:'c'},wp,'地名・拠点・道も消す'),el('h3',{},'ランダムに作る'),el('div',{className:'g2'},...[['any','おまかせ'],['one','大きな大陸'],['some','いくつかの大陸'],['isles','群島']].map(([k,t])=>btn(t,()=>{g.type=k;panel()},{on:g.type===k}))),rng('陸の広さ','land',10,70,'%'),rng('山の多さ','mountain',0,100,''),rng('森の多さ','forest',0,90,'%'),rng('川の数（最大）','rivers',0,60,'本'),ck('砂漠を入れる','desert'),ck('湖を入れる','lakes'),
+ el('div',{className:'row'},btn(making?'作っています…':g.seed?'別の世界にする':'世界を作る',()=>makeWorld(true),{go:1,off:making}),btn('同じ番号で作り直す',()=>makeWorld(false),{off:making||!g.seed})),el('label',{className:'f'},'世界の番号',n),el('p',{},'番号と設定が同じなら、いつも同じ世界になります。番号を控えておくと、人に伝えたり、設定だけ変えて試したりできます。'),
+ el('h3',{},'一から作る'),el('p',{},'世界をすべて海にします。'),el('div',{className:'row'},has?arm('海で塗りつぶす',allSea):btn('海で塗りつぶす',allSea,{off:!S.places.length&&!S.ways.length}))]},
+view(){const s=S.places.filter(p=>p.kind!=='name').length;return[el('h2',{},'見る'),el('p',{},'ドラッグで移動、ホイールか二本指で拡大します。'),el('div',{className:'fig'},...[[S.rivers.filter(r=>r.k==='src').length,'水源'],[s,'拠点'],[S.ways.filter(w=>w.kind==='road').length,'街道'],[C.waters(S.g).list.filter(l=>!l.ocean&&l.n>=3).length,'湖']].map(([a,b])=>el('div',{},el('b',{},a.toLocaleString()),el('span',{},b)))),el('h3',{},'区画へ移動'),el('div',{className:'g8'},...Array.from({length:48},(_,i)=>{const x=i%8,y=i/8|0;return btn('ABCDEFGH'[x]+(y+1),()=>fly(x*40+20,y*40+20,Math.min(vw/42,vh/42)/fit))}))]},
+paint(){return[el('h2',{},'地形を塗る'),el('p',{},ui.auto?'塗ると、その場所と周り10マスほどに水の流れで削る計算がその場でかかり、尾根と谷になります。':'塗ってから「焼き込む」を押すと、その場所と周り10マスほどに侵食の計算がかかります。'),el('div',{className:'g2'},...[1,2,3,4,5,6,7,0].map(t=>btn(t?PNAME[t]:'塗りを消す',()=>{ui.tool=t;panel()},{on:ui.tool===t,dot:t?`rgb(${PCOL[t]})`:'transparent'}))),brush(),chk('塗ったらその場で地形を作る','auto',()=>{panel();ui.auto&&pend()?kick():refresh()}),ui.auto?null:chk('起伏をすぐ仮表示する','preview',refresh),chk('海の上には塗らない','onlyLand'),chk('湖の上には塗らない（湖を残す）','lakeKeep'),
+ el('p',{},ui.tool===5?'川は細いブラシで、上流から下流まで一筆で引いてください。高い方の端が水源になります。':ui.tool===6?'岸のいちばん低い高さが水面になります。川が流れ込む湖には、出口の川も自動で引きます。':ui.tool===0?'消した所は、元の地形の種類（森・丘陵など）に合った起伏に戻ります。':'海の上に塗ると陸になります。'),ui.auto?null:el('div',{className:'row'},btn('まだ焼き込んでいない塗りを取り消す',()=>commit({paint:S.baked}),{off:S.paint===S.baked||!pend.n}))].filter(Boolean)},
+sculpt(){const s=el('span',{},ui.pow),i=el('input',{type:'range',id:'pw',min:1,max:10,value:ui.pow});i.oninput=()=>{ui.pow=+i.value;s.textContent=ui.pow};const T={low:'押している間、少しずつ低くなります。',high:'押している間、少しずつ高くなります。',soft:'でこぼこをなめらかにします。',flat:'押し始めた所の高さに、周りをそろえます。',water:'塗った所に水を流し、離すと谷と尾根を深く刻みます。'};
+ return[el('h2',{},'地形を削る・盛る'),el('p',{},'標高をブラシで直接変えます。動かすとその場で地図が変わります。海と湖には効きません。海岸線は「海岸」で変えられます。'),el('div',{className:'g2'},...Object.keys(SC).map(k=>btn(SC[k][0],()=>{ui.sc=k;panel()},{on:ui.sc===k,dot:SC[k][1]}))),el('p',{},T[ui.sc]),brush(),el('label',{className:'f'},'強さ ',s,i),ui.sc==='water'?null:chk('離したら水の流れで自然に仕上げる','flow'),el('p',{},'川の上を変えると、川筋も新しい地形に合わせて引き直されます。')].filter(Boolean)},
+coast(){const s=el('span',{},ui.pow),i=el('input',{type:'range',id:'pw',min:1,max:10,value:ui.pow});i.oninput=()=>{ui.pow=+i.value;s.textContent=ui.pow};const T={grab:'海岸をつかんで動かすと、岬や入り江になります。近くの山や谷も一緒に動きます。',land:'岸をなぞると陸が張り出します。沖で押し続けると島になります。',sea:'岸をなぞると陸が削れて、入り江や海峡になります。',soft:'なぞった岸の、でこぼこをならします。',rough:'なぞった岸を、細かい岬と入り江のある形にします。なぞるたびに形が変わります。'},k=el('select',{id:'cliff'},el('option',{value:'0',selected:!ui.cliff},'なだらかな浜'),el('option',{value:'1',selected:ui.cliff},'切り立った崖'));k.onchange=()=>ui.cliff=k.value==='1';
+ return[el('h2',{},'海岸線の形'),el('p',{},'ブラシで海岸線を直接変えます。川は、新しい海岸まで自動で引き直されます。'),el('div',{className:'g2'},...Object.keys(CO).map(c=>btn(CO[c][0],()=>{ui.co=c;panel()},{on:ui.co===c,dot:CO[c][1]}))),el('p',{},T[ui.co]),brush(),ui.co==='grab'?null:el('label',{className:'f'},'強さ ',s,i),ui.co==='grab'?null:el('label',{className:'f'},'変えた所の岸',k),chk('湖の形は変えない','lakeLock')].filter(Boolean)},
+veg(){return[el('h2',{},'森と砂漠'),el('p',{},'標高は変わりません。塗るとすぐ反映され、書き出したマップの森・砂漠になります。'),el('div',{className:'g2'},...[[1,'森','#2f6b35'],[2,'森をなくす','#9cc77a'],[3,'砂漠','#f0d696'],[4,'砂漠をなくす','transparent']].map(([k,t,c])=>btn(t,()=>{ui.veg=k;panel()},{on:ui.veg===k,dot:c}))),brush()]},
+river(){const r=ui.sel&&S.rivers.find(q=>q.k===ui.sel.k&&q.id===ui.sel.id),o=[el('h2',{},'川と湖'),el('div',{className:'g2'},...[['sel','選ぶ・動かす'],['src','水源を置く'],['guide','道筋を引く']].map(([k,t])=>btn(t,()=>{ui.rt=k;ui.draft=null;ui.lake=undefined;panel();draw()},{on:ui.rt===k})),btn('水源の候補を出す',()=>{ui.cand=C.candidates(S);panel();draw();say(ui.cand.length?`候補を ${ui.cand.length} か所出しました。黄色い丸を押すと水源になります。`:'新しい候補は見つかりませんでした。')})),
+ el('p',{},ui.rt==='sel'?'川・水源・湖を押すと選べます。水源はドラッグで動かせます。':ui.rt==='src'?'水の湧く場所を押すと、低い方へ流れる川がすぐ引かれます。':ui.rt==='outlet'?'出口にしたい湖の岸を押してください。':ui.draft?'通したい場所を順に押し、「確定」を押します。最後の点から先は、低い方へ自然に流れます。':'川の、曲げ始めたい所を押してください。そこから下流を引き直します。')];
+ if(ui.draft)o.push(el('div',{className:'row'},btn('確定',finish,{go:1,off:ui.draft.p.length<4}),btn('一点戻す',back),btn('やめる',cancel)));else if(ui.rt==='outlet')o.push(btn('やめる',cancel));
+ if(r){const e=r.p.length-3;o.push(el('div',{className:'card'},el('b',{},r.k==='src'?'水源 '+r.id:'湖の出口の川'),el('p',{},where(r.p[0],r.p[1]),el('br'),`標高 ${Math.round(S.z[C.cellOf(r.p[0],r.p[1])])} m・長さ ${e/3} マス・河口 ${C.chunk(r.p[e],r.p[e+1])}`),el('div',{className:'row'},btn('ここを見る',()=>fly(r.p[0],r.p[1])),arm('削除',()=>{const s=C.delStart(S,r.k,r.id);ui.sel=null;commit({rivers:s.rivers,lastId:s.lastId});say('削除しました。残った谷の形はそのままです。')}))))}
+ const wt=C.waters(S.g),lk=wt.list.filter(l=>!l.ocean&&l.n>=3).map(l=>({...l,out:S.rivers.find(q=>q.k==='out'&&C.lakeNear(wt,C.cellOf(q.p[0],q.p[1]))===l.id)})),L=lk.find(l=>l.id===ui.lake);
+ const nm=l=>S.places.reduce((a,p)=>{const d=Math.hypot(p.x-l.x,p.y-l.y);return d<a[0]?[d,p.name]:a},[1e9,''])[1];
+ if(L)o.push(el('div',{className:'card'},el('b',{},`湖（${C.chunk(L.x,L.y)}・${L.n} マス）`),el('p',{},L.out?'出口の川があります。':'出口はありません。川はこの湖で終わります。'),el('div',{className:'row'},btn(L.out?'出口を引き直す':'出口の川を引く',()=>apply(C.addOutlet(S,L.id),'湖の出口の川を引きました。')),btn('出口の場所を選ぶ',()=>{ui.rt='outlet';panel()}),L.out?arm('出口をなくす',()=>commit({rivers:C.delStart(S,'out',L.out.id).rivers})):null)));
+ o.push(el('h3',{},'湖'),el('div',{className:'list'},...lk.map(l=>btn('',()=>{ui.lake=l.id;ui.sel=null;ui.rt='sel';ui.draft=null;panel();fly(l.x,l.y,3)},{on:l.id===ui.lake})).map((b,i)=>{b.append(el('span',{},`${C.chunk(lk[i].x,lk[i].y)}　${nm(lk[i])}の近く`),el('span',{},`${lk[i].n} マス・${lk[i].out?'出口あり':'出口なし'}`));return b})));return o},
+place(){const i=S.places.find(p=>p.id===ui.psel),o=[el('h2',{},'地名と拠点'),el('p',{},'置く種類を選んで、何もない所を押すと置けます。置いたものはドラッグで動かします。'),el('div',{className:'g2'},...Object.keys(KIND).map(k=>btn(KIND[k][0],()=>{ui.pk=k;panel()},{on:ui.pk===k,dot:KIND[k][1]})))];
+ if(i){const s=el('select',{id:'pkind'},...Object.keys(KIND).map(k=>el('option',{value:k,selected:k===i.kind},KIND[k][0])));s.onchange=()=>{const n=s.value;edit('places',i.id,n==='name'?{kind:n}:{kind:n,x:Math.floor(i.x)+.5,y:Math.floor(i.y)+.5});panel()};o.push(el('div',{className:'card'},nameField('pname',i.name,v=>{edit('places',i.id,{name:v});plist()}),el('label',{className:'f'},'種類',s),el('p',{},where(i.x,i.y)),arm('削除',()=>{ui.psel=null;commit({places:S.places.filter(p=>p.id!==i.id)})})))}
+ const f=el('input',{type:'text',id:'pq',placeholder:'名前でさがす',value:ui.q||''});f.oninput=()=>{ui.q=f.value;plist()};f.setAttribute('aria-label','名前でさがす');o.push(el('h3',{},`一覧（${S.places.length} 件）`),f,el('div',{className:'list',id:'plist'}));return o},
+way(){const l=S.ways.find(w=>w.id===ui.wsel),o=[el('h2',{},'街道と国境'),el('div',{className:'g2'},...[['road','街道を引く','#f0c890'],['border','国境を引く','#c8321e'],['sel','選ぶ','transparent']].map(([k,t,c])=>btn(t,()=>{ui.way=k;ui.draft=null;panel();draw()},{on:ui.way===k,dot:c}))),el('p',{},ui.way==='sel'?'線を押すと選べます。':'通る場所を順に押し、「確定」かダブルクリックで終わります。拠点の近くを押すと、その拠点につながります。')];
+ if(ui.way==='road')o.push(chk('坂と水を避けて道を通す','follow',()=>{if(ui.draft){redraft();draw()}}));
+ if(ui.draft)o.push(el('div',{className:'row'},btn('確定',finish,{go:1,off:ui.draft.p.length<4}),btn('一点戻す',back),btn('やめる',cancel)));
+ if(l)o.push(el('div',{className:'card'},el('b',{},l.kind==='road'?'街道':'国境'),nameField('wname',l.name,v=>edit('ways',l.id,{name:v})),el('div',{className:'row'},arm('削除',()=>{ui.wsel=null;commit({ways:S.ways.filter(w=>w.id!==l.id)})}))));
+ if(S.ways.length)o.push(el('h3',{},'一覧'),el('div',{className:'list'},...S.ways.map(w=>{const b=btn('',()=>{ui.wsel=w.id;ui.way='sel';ui.draft=null;panel();const m=(w.p.length/4|0)*2;fly(w.p[m],w.p[m+1],2.5)},{on:w.id===ui.wsel});b.append(el('span',{},(w.kind==='road'?'街道　':'国境　')+(w.name||'名前なし')),el('span',{},C.chunk(w.p[0],w.p[1])+'〜'+C.chunk(w.p[w.p.length-2],w.p[w.p.length-1])));return b})));return o},
+export(){const [x,y,w,h]=ui.rect,o=[el('h2',{},'地形エディタへ書き出す'),el('p',{},'枠の辺や角を引っぱると、好きな大きさに広げられます。枠の中をドラッグすると枠ごと動き、外をドラッグすると新しく選び直します。')];
+ const num=(t,k,lo,hi)=>{const i=el('input',{type:'number',id:'r'+k,value:ui.rect[k],min:lo,max:hi});i.onchange=()=>{const r=[...ui.rect];r[k]=C.clamp(Math.round(+i.value)||lo,lo,hi);r[0]=Math.min(r[0],W-r[2]);r[1]=Math.min(r[1],H-r[3]);ui.rect=r;panel();draw()};return el('label',{className:'f'},t,i)};
+ o.push(el('div',{className:'g4'},num('左 x',0,0,W-5),num('上 y',1,0,H-5),num('幅',2,5,W),num('高さ',3,5,H)));const s=el('select',{id:'rch'},el('option',{value:''},'区画から選ぶ'),...Array.from({length:48},(_,i)=>{const n='ABCDEFGH'[i%8]+((i/8|0)+1);return el('option',{value:i},n)}));s.setAttribute('aria-label','区画から選ぶ');s.onchange=()=>{if(s.value==='')return;const i=+s.value;ui.rect=[i%8*40,(i/8|0)*40,40,40];ui.ename='map_'+C.chunk(i%8*40,(i/8|0)*40);panel();fly(i%8*40+20,(i/8|0)*40+20,2.5)};o.push(el('div',{className:'row'},s),el('div',{className:'row'},btn('見えている範囲',()=>{const a=C.clamp(Math.ceil(-ox/sc),0,W-5),b=C.clamp(Math.ceil(-oy/sc),0,H-5);ui.rect=[a,b,C.clamp(Math.floor((vw-ox)/sc)-a,5,W-a),C.clamp(Math.floor((vh-oy)/sc)-b,5,H-b)];panel();draw()}),btn('世界全体',()=>{ui.rect=[0,0,W,H];panel();fitView()})));
+ const e=C.exportMap(S,ui.rect,S.places,S.ways,{road:ui.road,bridge:ui.bridge,base:BASE,name:ui.ename}),k8=Math.max(3,Math.min(8,Math.floor(960/Math.max(w,h)))),c=el('canvas',{id:'pv',width:w*k8,height:h*k8}),g=c.getContext('2d'),L=e.layers,tl=tiles();g.scale(k8/8,k8/8);for(let b=0;b<h;b++)for(let a=0;a<w;a++){g.fillStyle=!L.land[b][a]?'#2a5a8a':L.river[b][a]?'#4aa3b8':L.p2[b][a]?'#e3ecc8':L.p1[b][a]?'#c3d69a':L.low[b][a]?'#9cc77a':L.desert[b][a]?'#cdbb98':'#6aa84f';g.fillRect(a*8,b*8,8,8);const p=(k,x0,y0,x1,y1)=>{g.fillStyle=k;g.fillRect(a*8+x0,b*8+y0,x1,y1)};if(L.bridge[b][a])p(L.bridge[b][a]===2?'#b9b2a4':'#8a5a2e',1,2,6,4);if(L.road[b][a])p('#d8b06a',2,2,4,4);if(L.forest[b][a])p('#2f6b35',2,2,4,4);if(L.deep[b][a])p('#183a22',1,1,6,6);const m=L.mtn[b][a];if(m){g.fillStyle=['','#7fae4e','#8b7d6b','#f4efe4'][m];g.strokeStyle='#0008';g.beginPath();g.moveTo(a*8+4,b*8+1);g.lineTo(a*8+7,b*8+7);g.lineTo(a*8+1,b*8+7);g.fill();g.stroke()}}
+ for(const p of e.places)if(p.kind!=='name'){g.fillStyle=KIND[p.kind][1];g.strokeStyle='#111';g.lineWidth=1.5;g.beginPath();g.arc(p.x*8+4,p.y*8+4,5*Math.max(1,8/k8*.8),0,7);g.fill();g.stroke()}if(tl.length>1){g.strokeStyle='#ffd34d';g.lineWidth=16/k8;for(const q of tl)g.strokeRect((q.x-x)*8,(q.y-y)*8,q.w*8,q.h*8)}o.push(c);if(pend.n)o.push(el('p',{},'まだ焼き込んでいない塗りがあります。段差は焼き込み前の標高で書き出されます。'));
+ const n=el('input',{type:'text',id:'en',value:ui.ename,maxLength:40});n.oninput=()=>ui.ename=n.value;o.push(el('label',{className:'f'},'マップの名前',n),chk('街道を入れる','road',()=>panel()));if(ui.road){const b=el('select',{id:'br'},el('option',{value:2,selected:ui.bridge===2},'石のアーチ橋'),el('option',{value:1,selected:ui.bridge===1},'木の吊り橋'));b.onchange=()=>{ui.bridge=+b.value;panel()};o.push(el('label',{className:'f'},'街道が川を渡る所',b))}
+ const sp=el('select',{id:'sp'},...[[0,'分けずに1枚'],[40,'40×40マスごと'],[80,'80×80マスごと'],[120,'120×120マスごと']].map(([v,t])=>el('option',{value:v,selected:v===(ui.split??(w>120||h>120?120:0))},t)));sp.onchange=()=>{ui.split=+sp.value;panel();draw()};o.push(el('label',{className:'f'},'マップの分け方',sp));
+ const big=tl.some(q=>q.w>120||q.h>120);o.push(el('p',{},tl.length>1?`${tl.length} 枚のマップに分け、zip にまとめて保存します。ファイル名の数字は「列-行」です。`:big?'120マスを超えるマップは、地形エディタで開いてから絵ができるまでにとても時間がかかります。分けて書き出すのがおすすめです。':`${w}×${h} マスを1枚で保存します。`));
+ o.push(el('div',{className:'row'},btn(tl.length>1?`JSON を ${tl.length} 枚まとめて保存`:'地形エディタ用 JSON を保存',()=>{const nm=(ui.ename.trim()||'map01').replace(/[\\/:*?"<>|]/g,'_'),mk1=(q,n)=>JSON.stringify(C.exportMap(S,[q.x,q.y,q.w,q.h],S.places,S.ways,{road:ui.road,bridge:ui.bridge,base:BASE,name:n}));if(tl.length===1)file(nm+'.json',mk1(tl[0],nm));else file(nm+'.zip',zip(tl.map(q=>{const n=`${nm}_${q.c}-${q.r}`;return[n+'.json',mk1(q,n)]})))},{go:1})),el('p',{},'SRPG 地形エディタの「読み込み」で開けます。草や岩の模様の並びは世界の座標に合わせてあるので、隣の範囲ともつながります。'));
+ const ps=e.places.filter(p=>p.kind!=='name');o.push(el('h3',{},'この範囲の拠点（マップ上の座標）'));if(ps.length)o.push(el('table',{},el('tr',{},el('th',{},'名前'),el('th',{},'種類'),el('th',{className:'n'},'x, y')),...ps.map(p=>el('tr',{},el('td',{},p.name),el('td',{},KIND[p.kind][0]),el('td',{className:'n'},`${p.x}, ${p.y}`)))),el('div',{className:'row'},btn('座標をコピー',()=>copy(ps.map(p=>`${p.name}\t${KIND[p.kind][0]}\t${p.x}, ${p.y}`).join('\n')))));else o.push(el('p',{},'拠点はありません。'));return o},
+stats(){const s=C.stats(S,S.places.length?S.places:[{x:0,y:0,name:'—'}]),bc=['#76a05c','#a0ba6e','#cdc482','#be9664','#967054','#c8beb9'],mx=Math.max(...s.bands),row=(x,y,...t)=>{const r=el('tr',{tabIndex:0,onclick:()=>fly(x,y)},...t.map((v,i)=>el('td',{className:typeof v==='number'?'n':''},typeof v==='number'?v.toLocaleString():v)));r.onkeydown=e=>{if(e.key==='Enter')fly(x,y)};return r},th=(...t)=>el('tr',{},...t.map(v=>el('th',{},v)));
+ return[el('h2',{},'統計'),el('div',{className:'fig'},...[[s.max.toLocaleString()+' m','最高点'],[s.mean+' m','陸の平均標高'],[s.land.toLocaleString(),'陸のマス'],[s.src.length+' → '+s.mouths,'水源 → 河口'],[s.plain.toLocaleString(),'平野の候補'],[s.desert.toLocaleString(),'砂漠']].map(([a,b])=>el('div',{},el('b',{},a),el('span',{},b)))),el('h3',{},'標高ごとの広さ'),...s.bands.map((v,i)=>el('div',{className:'bar'},el('span',{},['0〜100 m','100〜300','300〜600','600〜1000','1000〜1500','1500 以上'][i]),el('i',{css:`width:${v/mx*100}%;background:${bc[i]}`}),el('span',{},(v/s.land*100).toFixed(1)+'%'))),
+ el('h3',{},'水源（押すとその場所へ）'),el('table',{},th('番号','場所','標高','長さ','河口'),...s.src.map(r=>row(r.x,r.y,r.id,`${r.chunk} ${r.near}`,r.z,r.len,r.mouth))),el('h3',{},'平野の候補（広い順）'),el('table',{},th('場所','標高','マス'),...s.plains.map(r=>row(r.x,r.y,`${r.chunk} ${r.near}`,r.z,r.n)))]}};
+function plist(){const u=$('plist');if(!u)return;const q=(ui.q||'').trim().toLowerCase(),K=Object.keys(KIND);u.replaceChildren(...S.places.filter(p=>!q||p.name.toLowerCase().includes(q)).sort((a,b)=>K.indexOf(a.kind)-K.indexOf(b.kind)||a.name.localeCompare(b.name,'ja')).map(p=>{const b=btn('',()=>{ui.psel=p.id;panel();fly(p.x,p.y)},{on:p.id===ui.psel,dot:KIND[p.kind][1]});b.append(el('span',{},p.name),el('span',{},`${C.chunk(p.x,p.y)} (${Math.floor(p.x)%40}, ${Math.floor(p.y)%40})`));return b}))}
+function panel(){if(!S)return;const f=document.activeElement&&$('panel').contains(document.activeElement)?document.activeElement.id:'',l=$('plist'),t=l?l.scrollTop:0;$('panel').replaceChildren(...PANEL[mode]());if(mode==='place'){plist();if(l&&$('plist'))$('plist').scrollTop=t}if(f&&$(f))$(f).focus();heads()}
+$('rail').append(...MODES.map(([k,t,d])=>{const b=btn('',()=>setMode(k));b.dataset.m=k;b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;b.append(el('span',{},t));return b}));
+function setLayer(k,v){on[k]=v;$('ly-'+k).checked=v}
+let auto=[];function setMode(m){mode=m;ui.draft=null;ui.cand=[];if(ui.rt==='outlet')ui.rt='sel';for(const k of auto)setLayer(k,false);auto=[];for(const k of {paint:['paint'],veg:['forest'],river:['river','src'],place:['places'],way:['ways','places']}[m]||[])if(!on[k]){setLayer(k,true);auto.push(k)}if(S&&m!=='veg')overlay();
+ for(const b of $('rail').children){b.classList.toggle('on',b.dataset.m===m);b.setAttribute('aria-pressed',b.dataset.m===m)}box.style.cursor={paint:'crosshair',veg:'crosshair',sculpt:'crosshair',coast:'crosshair',river:'pointer',place:'pointer',way:'crosshair',export:'crosshair'}[m]||'';panel();draw();try{localStorage.setItem('wme-mode',m)}catch(e){}}
+for(const [k,t,c,v] of LAY){on[k]=!!v;const i=el('input',{type:'checkbox',id:'ly-'+k,checked:!!v});i.onchange=()=>{on[k]=i.checked;auto=auto.filter(a=>a!==k);draw()};$('toggles').append(el('label',{className:'c'},i,el('span',{className:'dot',css:'background:'+c}),t))}
+addEventListener('keydown',e=>{const f=/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='checkbox'&&e.target.type!=='range';if((e.ctrlKey||e.metaKey)&&!f){const k=e.key.toLowerCase();if(k==='z'||k==='y'){e.preventDefault();k==='y'||e.shiftKey?step(redo,undo):step(undo,redo)}return}if(f)return;
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='SUMMARY'){space=true;e.preventDefault()}else if(e.key==='['||e.key===']'){ui.r=C.clamp(ui.r+(e.key===']'?1:-1),1,15);panel();draw()}else if(e.key==='Escape')cancel();else if(e.key==='Enter'&&ui.draft&&e.target.tagName!=='BUTTON')finish();else if(e.key==='Backspace'&&ui.draft){e.preventDefault();back()}
+ else if(e.target===box){if(e.key==='+'||e.key===';')zoomAt(1.6,vw/2,vh/2);else if(e.key==='-')zoomAt(1/1.6,vw/2,vh/2);else if(e.key.startsWith('Arrow')){e.preventDefault();ox+=e.key==='ArrowLeft'?60:e.key==='ArrowRight'?-60:0;oy+=e.key==='ArrowUp'?60:e.key==='ArrowDown'?-60:0;clampV();draw()}}});
+addEventListener('keyup',e=>{if(e.code==='Space')space=false});addEventListener('blur',()=>space=false);
+
+// ================= 詰める・ほどく
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)},un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const pipe=async(u,t)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(t)).arrayBuffer());
+const gz=async u=>typeof CompressionStream==='undefined'?'r'+b64(u):'z'+b64(await pipe(u,new CompressionStream('gzip'))),ungz=async s=>s[0]==='r'?un64(s.slice(1)):pipe(un64(s.slice(1)),new DecompressionStream('gzip'));
+// 標高は左隣との差にし、上位・下位バイトを分けて縮みやすくする
+function zpack(z){const o=new Uint8Array(N*2);for(let i=0;i<N;i++){const v=(Math.round(z[i])-(i%W?Math.round(z[i-1]):0))&65535;o[i]=v&255;o[N+i]=v>>8}return o}
+function zunpack(o){const z=new Float32Array(N);for(let i=0;i<N;i++){let v=o[i]|o[N+i]<<8;if(v>32767)v-=65536;z[i]=v+(i%W?z[i-1]:0)}return z}
+function rle(a){let s='',v=a[0],n=0;for(let i=0;i<a.length;i++){if(a[i]===v)n++;else{s+=v+':'+n+',';v=a[i];n=1}}return s+v+':'+n}
+function unrle(s){const a=new Uint8Array(N);let i=0;for(const t of String(s).split(',')){const [v,n]=t.split(':').map(Number);if(!(v>=0&&v<=9&&n>0))throw new Error('rle');a.fill(v,i,i+n);i+=n}if(i!==N)throw new Error('rle');return a}
+const okR=r=>Array.isArray(r)?r.filter(q=>q&&(q.k==='src'||q.k==='out')&&Array.isArray(q.p)&&q.p.length>=6&&q.p.length%3===0&&q.p.every(Number.isFinite)).map(q=>({k:q.k,id:+q.id,p:[...q.p]})):[],okP=a=>Array.isArray(a)?a.filter(i=>i&&KIND[i.kind]&&isFinite(i.x)&&isFinite(i.y)).map(i=>({id:String(i.id),kind:i.kind,name:String(i.name||'').slice(0,40),x:+i.x,y:+i.y})):[],okW=a=>Array.isArray(a)?a.filter(l=>l&&(l.kind==='road'||l.kind==='border')&&Array.isArray(l.p)&&l.p.length>=4&&l.p.every(Number.isFinite)).map(l=>({id:String(l.id),kind:l.kind,name:String(l.name||'').slice(0,40),p:[...l.p]})):[];
+const packT=async s=>({w:W,h:H,z:await gz(zpack(s.z)),g:await gz(s.g),d:rle(s.d),p:rle(s.p),baked:rle(s.baked)}),unT=async t=>({z:zunpack(await ungz(t.z)),g:await ungz(t.g),d:unrle(t.d),p:unrle(t.p),baked:unrle(t.baked)});
+// ================= 保存（このページのデータベース）
+let db=null,savedRef=null,saving=false,tmr=0,blocked='';const me=Math.random().toString(36).slice(2);const st=t=>$('save').textContent=t;
+const DOCS=[['hydro/main',['rivers','carve','lastId'],s=>({rivers:JSON.stringify(s.rivers),carve:s.carve,lastId:s.lastId})],['terrain/main',['z','g','d','p','baked'],packT],['paint/main',['paint','veg','baked'],s=>({w:W,h:H,rle:rle(s.paint),baked:rle(s.baked),veg:rle(s.veg),cells:s.paint.reduce((a,v)=>a+(v?1:0),0)})],['places/main',['places'],s=>({items:s.places})],['ways/main',['ways'],s=>({json:JSON.stringify(s.ways)})]];
+function save(){if(!db){st(blocked||'この表示では保存できません。「バックアップを保存」を使ってください。');return}if(blocked){st(blocked);return}st('保存待ち…');clearTimeout(tmr);tmr=setTimeout(flush,1200)}
+async function flush(){clearTimeout(tmr);if(!db||blocked||!savedRef)return;if(saving){flush.again=true;return}saving=true;const s=S,done=[];try{let n=0;for(const [path,keys,f] of DOCS)if(keys.some(k=>s[k]!==savedRef[k])){st('保存しています…');await db.doc(path).set({...await f(s),saved:new Date().toISOString()});done.push(...keys);n++}for(const k of done)savedRef[k]=s[k];if(n)await db.doc('meta/main').set({by:me,at:new Date().toISOString()});st('保存しました '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}))}
+ catch(e){st('保存できませんでした。10秒後にもう一度試します。');tmr=setTimeout(flush,10000)}saving=false;if(flush.again){flush.again=false;flush()}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&savedRef)flush()});
+let hist=[];async function snapDoc(s){return{...await packT(s),paint:rle(s.paint),veg:rle(s.veg),rivers:await gz(new TextEncoder().encode(JSON.stringify(s.rivers))),carve:s.carve,lastId:s.lastId}}
+async function unsnap(d){const t=await unT(d);return{...t,paint:unrle(d.paint),veg:unrle(d.veg),rivers:okR(JSON.parse(new TextDecoder().decode(await ungz(d.rivers)))),carve:(d.carve||[]).filter(Number.isInteger),lastId:+d.lastId||0}}
+async function keepHistory(s){if(!db||blocked)return;try{const slot=hist.length<6?[0,1,2,3,4,5].find(i=>!hist.some(h=>h.slot===i)):hist[hist.length-1].slot,at=new Date().toISOString();await db.doc('history/s'+slot).set(await snapDoc(s));hist=[{slot,at,n:pendOf(s)},...hist.filter(h=>h.slot!==slot)].slice(0,6);await db.doc('history/index').set({items:hist});histList()}catch(e){say('直前の地形を履歴に残せませんでした。')}}
+const pendOf=s=>{let n=0;for(let i=0;i<N;i++)if(s.paint[i]!==s.baked[i])n++;return n};
+function histList(){$('hist').replaceChildren(...(hist.length?hist.map(h=>{const t=new Date(h.at).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),b=arm(t+' の地形へ戻す',async()=>{if(lock)return;try{const d=await db.doc('history/s'+h.slot).get();if(!d.exists)throw 0;const n=await unsnap(d.data());tok++;touch=null;commit(n);say('戻しました。「元に戻す」で取り消せます。')}catch(e){say('この履歴を読み込めませんでした。')}});return b}):[el('p',{},'まだありません。')]))}
+// ================= ファイル
+// 圧縮なしの zip（外部ライブラリを使わない）
+function zip(list){const T=new Uint32Array(256).map((_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^n>>>1:n>>>1;return n}),enc=new TextEncoder(),out=[],dir=[];let pos=0;const d=new Date(),dt=(d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate(),tm=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1;
+ const head=(sig,f)=>{const b=new DataView(new ArrayBuffer(f.reduce((a,v)=>a+v[0],4)));b.setUint32(0,sig,true);let p=4;for(const [n,v] of f){n===2?b.setUint16(p,v,true):b.setUint32(p,v,true);p+=n}return new Uint8Array(b.buffer)};
+ for(const [name,text] of list){const n=enc.encode(name),b=enc.encode(text);let c=~0;for(let i=0;i<b.length;i++)c=T[(c^b[i])&255]^c>>>8;c=~c>>>0;const com=[[2,20],[2,2048],[2,0],[2,tm],[2,dt],[4,c],[4,b.length],[4,b.length],[2,n.length],[2,0]],h=head(0x04034b50,com);out.push(h,n,b);dir.push(head(0x02014b50,[[2,20],...com,[2,0],[2,0],[2,0],[4,0],[4,pos]]),n);pos+=h.length+n.length+b.length}
+ const size=dir.reduce((a,v)=>a+v.length,0);return new Blob([...out,...dir,head(0x06054b50,[[2,0],[2,0],[2,list.length],[2,list.length],[4,size],[4,pos],[2,0]])],{type:'application/zip'})}
+let dl=null;async function file(name,data){name=name.replace(/[\\/:*?"<>|]/g,'_');if(!dl){try{const f=el('a',{href:URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'application/json'})),download:name});if(window.claude)throw 0;f.click();return}catch(e){say('この表示ではファイルを保存できません。サインインして開いてください。');return}}try{await dl.save({filename:name,data});say(name+' を保存しました。')}catch(e){say('保存を取りやめました。')}}
+async function copy(t){try{await navigator.clipboard.writeText(t);say('コピーしました。')}catch(e){say('コピーできませんでした。')}}
+const day=()=>{const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')};
+$('bkSave').onclick=async()=>{if(!S)return;const s=S;file('世界地図_'+day()+'.json',JSON.stringify({app:'world-map-editor',version:1,...await snapDoc(s),places:s.places,ways:s.ways}))};
+$('bkLoad').onclick=()=>{if(S&&!lock&&!busy)$('file').click()};$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=='world-map-editor')throw 0;const n=await unsnap(d);tok++;touch=null;commit({...n,places:okP(d.places),ways:okW(d.ways)});say('バックアップを開きました。「元に戻す」で取り消せます。')}catch(x){say('このファイルは世界地図エディタのバックアップとして読めませんでした。')}};
+$('png').onclick=()=>{if(!V)return;const k=[ctx,dpr,vw,vh,sc,ox,oy],c=document.createElement('canvas');c.width=W*8;c.height=H*8;ctx=c.getContext('2d');dpr=1;vw=c.width;vh=c.height;sc=8;ox=oy=0;try{paintMap(true)}finally{[ctx,dpr,vw,vh,sc,ox,oy]=k}draw();c.toBlob(b=>file('世界地図_'+day()+'.png',b),'image/png')};
+// ================= ふつうのブラウザで開いたとき：そのブラウザの中（IndexedDB）に保存する
+function localDB(){return new Promise(ok=>{let q;try{q=indexedDB.open(PUB?'world-map-editor-public':'world-map-editor',1)}catch(e){ok(null);return}q.onupgradeneeded=()=>q.result.createObjectStore('docs');q.onerror=()=>ok(null);q.onsuccess=()=>{const b=q.result,seed=window.WME?window.WME.seed:{},ch=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel(PUB?'world-map-editor-public':'world-map-editor'),tx=(m,f)=>new Promise((y,n)=>{const t=b.transaction('docs',m),r=f(t.objectStore('docs'));t.oncomplete=()=>y(r.result);t.onerror=t.onabort=()=>n(t.error)});
+ const wrap=v=>({exists:v!==undefined,data:()=>v,metadata:{fromCache:false}});ok({doc:p=>({get:async()=>{const v=await tx('readonly',o=>o.get(p));return wrap(v===undefined?seed[p]:v)},set:async v=>{await tx('readwrite',o=>o.put(v,p));if(ch)ch.postMessage([p,v])},onSnapshot:f=>{if(ch)ch.addEventListener('message',e=>{if(e.data[0]===p)f(wrap(e.data[1]))})}})})}})}
+// ================= 起動
+const limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
+(async()=>{let w=window.WME&&window.WME.world;try{if(!w){const r=await fetch('world.json');if(!r.ok)throw 0;w=await r.json()}}catch(e){$('wait').textContent='地図を読み込めませんでした。ページを読み込み直してください。';return}
+ const c=w.cells;S=c?{z:Float32Array.from(new Int16Array(un64(c.h).buffer)),g:un64(c.g),d:un64(c.d),p:un64(c.p),paint:new Uint8Array(N),baked:null,veg:new Uint8Array(N),rivers:okR(w.rivers),carve:[],lastId:w.lastId,places:[],ways:[]}:{...C.blank(),places:[],ways:[]};S.baked=S.paint;
+ st('保存したデータを確認しています…');const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):n==='db'?localDB():Promise.resolve(null);use('downloads').then(d=>dl=d);
+ let first=PUB,n={...S};try{if(PUB)first=false;const d=await limit(use('db'),15000);if(d){const g=async p=>{const s=await limit(d.doc(p).get(),15000);if(!s.exists&&s.metadata&&s.metadata.fromCache)throw new Error('cache');return s.exists?s.data():null},[T,P,L,R,Y,I,M0]=await Promise.all(['terrain/main','paint/main','places/main','hydro/main','ways/main','history/index','meta/main'].map(g));
+   if(P){n.paint=unrle(P.rle);if(P.veg)n.veg=unrle(P.veg);n.baked=P.baked&&P.baked!==P.rle?unrle(P.baked):n.paint}if(T)Object.assign(n,await unT(T));if(T&&rle(n.baked)===rle(n.paint))n.baked=n.paint;if(L)n.places=okP(L.items);if(R)Object.assign(n,{rivers:okR(JSON.parse(R.rivers)),carve:(R.carve||[]).filter(Number.isInteger),lastId:+R.lastId||0});if(Y)n.ways=okW(JSON.parse(Y.json));if(I&&Array.isArray(I.items))hist=I.items.filter(h=>h&&h.slot>=0&&h.slot<6);
+   db=d;S=n;savedRef={...S};if(PUB&&!M0&&!T&&!P)first=true;const at0=M0?M0.at:'';d.doc('meta/main').onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;const m=s.exists&&s.data();if(m&&m.by!==me&&m.at!==at0&&!blocked){blocked='別の画面で編集されました。ページを読み込み直してください（この画面からは保存しません）。';lock=true;st(blocked);say(blocked,60000);heads()}},()=>{});st('保存済み')}
+  else{st('この表示では保存できません。「バックアップを保存」を使ってください。');first=PUB}}
+ catch(e){blocked='保存したデータを読み込めませんでした。ページを読み込み直してください。この画面の編集は保存されません。';db=null;st(blocked)}
+ lock=false;overlay();forestLayer();plainLayer();histList();new ResizeObserver(resize).observe(box);resize();
+ try{const r=await run(S.paint!==S.baked?'bake':'draw',{S:slim(),opt:{iters:0,noRivers:true}});show(r.draw||r,r.S?r.S.z:S.z,r.S?r.S.g:S.g)}catch(e){show(C.draw(S),S.z,S.g)}
+ $('wait').remove();let m='sculpt';try{m=localStorage.getItem('wme-mode')||m}catch(e){}setMode(MODES.some(q=>q[0]===m)?m:'sculpt');heads();if(first)startCard();if(ui.auto&&pend())kick();window.__ed={get S(){return S},ui,setMode,get running(){return running||!!touch}}})();
+}
+</script></body></html>
