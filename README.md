@@ -2,10 +2,11 @@
 
 ファンタジー世界の地図を作る、ブラウザで動くエディタです。
 320×240マスの世界に、山・川・海岸・湖・森・拠点・街道をブラシで描き、[SRPG 地形エディタ](https://github.com/imogames999/srpg-terrain-editor)用のマップとして好きな範囲を書き出せます。
+地形エディタを内蔵しているので、囲んだ範囲をボタン1つで地形エディタで開き、編集して世界地図へ戻せます。
 
 塗ったり削ったりすると、その場で水の流れによる侵食を計算して、尾根と谷のある地形にします。計算はすべてブラウザの中のコードで行い、AI や外部のサーバーは使いません。
 
-A browser-based world map editor for fantasy settings (Japanese UI). Generate a random world or start from open sea, then sculpt mountains, coastlines and rivers. Everything runs locally in a single `index.html`; no server, no external libraries.
+A browser-based world map editor for fantasy settings (Japanese UI). Generate a random world or start from open sea, then sculpt mountains, coastlines and rivers. The SRPG terrain editor is built in: open the framed area in it with one button and bring your edits, buildings included, back to the world map. Everything runs locally in a single `index.html`; no server needed.
 
 ## 使い方
 
@@ -31,7 +32,7 @@ A browser-based world map editor for fantasy settings (Japanese UI). Generate a 
 | 川と湖 | 水源の追加・移動・削除、川の道筋、湖の出口 |
 | 拠点 | 城・砦・町・村・その他施設・地名を置く |
 | 道・国境 | 街道と国境を引く。街道は坂と水を避けて自動で通せます |
-| 書き出し | 選んだ範囲を SRPG 地形エディタ用の JSON で保存。広い範囲は分けて zip にできます。地形エディタで編集したマップを世界地図へ戻すこともできます |
+| 書き出し | 選んだ範囲を内蔵の地形エディタで開く。SRPG 地形エディタ用の JSON で保存。広い範囲は分けて zip にできます。地形エディタで編集したマップを世界地図へ戻すこともできます |
 | 統計 | 標高ごとの広さ、水源、平野の候補 |
 
 ### 世界の番号
@@ -40,7 +41,20 @@ A browser-based world map editor for fantasy settings (Japanese UI). Generate a 
 
 ## SRPG 地形エディタとのやり取り
 
-世界地図とマップの間で、データを両方向にやり取りできます。
+世界地図とマップの間で、データを両方向にやり取りできます。地形エディタを内蔵しているので、ふだんはファイルを使わずに行き来できます。
+
+### 内蔵の地形エディタを使う
+
+1. 「書き出し」で、枠の辺や角を引っぱって範囲を決める（縦横とも120マスまで）
+2. 「このエリアを地形エディタで開く」を押す。画面が地形エディタに切り替わり、枠の中がそのまま開く
+3. 編集したら、画面上の「変更を世界地図に戻す」を押す
+4. 変わるマス（オレンジ）を確かめ、反映するものを選んで「反映する」を押す
+
+- 「⇄ 地形エディタへ」「⇄ 世界地図へ」で、いつでも切り替えられます。どちらの編集内容も残ります。
+- まだ世界地図に戻していない編集があるときに別の範囲を開こうとすると、確認が出ます。
+- 内蔵の地形エディタのマップは、単体の SRPG 地形エディタとは別に保存されます。
+
+単体の地形エディタとは、下の手順で JSON ファイルを使ってやり取りします。
 
 ### 世界地図から地形エディタへ
 
@@ -53,12 +67,13 @@ A browser-based world map editor for fantasy settings (Japanese UI). Generate a 
 ### 地形エディタから世界地図へ
 
 1. 地形エディタで編集し、「保存（JSON）」で保存する
-2. 世界地図エディタの「書き出し」で「地形エディタのマップを戻す」を押し、その JSON を選ぶ
+2. 世界地図エディタの「書き出し」で「地形エディタで保存したマップファイル（JSON）を反映する」を押し、その JSON を選ぶ
 3. 変わるマス（オレンジ）を確かめ、反映するものを選んで「反映する」を押す
 
 - 書き出したときの控えが JSON に入っているので、**変えたマスだけ**が反映されます。場所も自動で合います。
 - 触っていないマスの標高は変わりません（川をつなぎ直した所を除く）。周りとの境目はなじませないので、必要なら「標高」の「ならす」で整えてください。
 - 山を足した所は、標高も山の高さになります。
+- 城・砦・街・村・教会などの建物は、世界地図にも同じ場所・同じ絵で表示されます。動かしたり消したりして戻すと、世界地図でも動いたり消えたりします。表示は「表示する層」の「建物（地形エディタ）」で切り替えられます。「拠点」の印と名前は建物とは別のもので、自動では増えません。
 - 雪は地形エディタの「雪」とそのまま行き来します。海のマスの雪も残ります（岸のチップの見た目に効きます）。
 - 沼・滝・砂地・スプレー・スロープなど、世界地図に無いものは「細部データ」として世界地図のファイルに保管され、同じ場所を書き出すと元に戻ります。
 - 書き出したあとに世界地図でも同じマスを変えていたときは、どちらを残すか選べます。
@@ -68,7 +83,7 @@ A browser-based world map editor for fantasy settings (Japanese UI). Generate a 
 
 ### 世界地図全体をファイルに保存する
 
-- 画面上の「保存」（Ctrl+S）で、地形・海岸・川・湖・森・拠点・街道・国境と世界の番号を、1つの JSON ファイルに残せます。
+- 画面上の「保存」（Ctrl+S）で、地形・海岸・川・湖・森・建物・拠点・街道・国境と世界の番号を、1つの JSON ファイルに残せます。
 - 「開く」（Ctrl+O）で、そのファイルの続きから作れます。別のパソコンやブラウザへ移すときも、これを使います。
 - 右の「世界地図のファイル」で名前をつけると、ファイル名に入ります。地図を1枚の画像（PNG）で保存することもできます。
 
@@ -92,6 +107,7 @@ A browser-based world map editor for fantasy settings (Japanese UI). Generate a 
 
 - このエディタは MIT License（Copyright (c) 2026 imoGames）です。全文は `LICENSE` を見てください。
 - 書き出したデータと画像は、ゲームなどの作品に、商用・非商用を問わず自由に使用・改変できます。クレジット表記は任意です。出力したファイルは、SRPG Studio 以外の他のツールでもご利用いただけます。
-- 外部のライブラリ・画像・フォントは含んでいません。
+- 外部の画像・フォントは含んでいません。
+- 内蔵の SRPG 地形エディタは、JSZip などのオープンソースソフトウェアを含んでいます。著作権表示とライセンス文は `THIRD_PARTY_LICENSES.txt` と、地形エディタの画面の「ライセンス」にあります。
 
 SRPG Studio の開発元・販売元とは関係のない、個人制作の非公式ツールです。
